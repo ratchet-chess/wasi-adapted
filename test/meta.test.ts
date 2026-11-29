@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { buildAdaptedMeta, buildMetaBundle, parsePin } from "../tools/meta.ts";
 
 function withTempFolder(fn: (dir: string) => void): void {
-  const dir = mkdtempSync(join(tmpdir(), "uci-over-wasi-meta-"));
+  const dir = mkdtempSync(join(tmpdir(), "wasi-adapted-meta-"));
   try {
     fn(dir);
   } finally {

@@ -12,10 +12,10 @@ title: "Adapt: <engine> <version>"
 
 **Its license:** <!-- The license must permit edits and their publication. -->
 
-**Its language and build:** <!-- C, C++, Rust or Go; make, CMake, cargo or go build. -->
+**Its language and build:** <!-- C, C++, Rust, Go or Zig; make, CMake, cargo, go build or zig build. -->
 
 **How its search hears input:** <!-- A second thread reads stdin, or the search polls, or it reads nothing during a search. -->
 
 **A command that prints a node count that repeats:** <!-- Such as `bench`. Write "none" if the engine has none. -->
 
-**What it needs that a module cannot have:** <!-- Threads, files, tablebases, a net read from a file, x86 intrinsics. docs/wasm-limits.md lists the limits. -->
+**What it needs that a module cannot have:** <!-- Threads, files, tablebases, a net read from a file, x86 intrinsics. uci-over-wasi's docs/wasm-limits.md lists the limits. -->

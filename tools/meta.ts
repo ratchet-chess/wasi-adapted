@@ -139,7 +139,7 @@ const SIDECAR_KEYS = new Set([
 ]);
 const LEAK_PATTERNS = [/<artifacts>/i, /\/mnt\//, /\/home\//, /\/work\//, /downloads\//];
 /** this repo's public home, which a package's sources link to */
-export const REPO_URL = "https://github.com/ratchet-chess/uci-over-wasi";
+export const REPO_URL = "https://github.com/ratchet-chess/wasi-adapted";
 
 /**
  * The adapted folder `id` at the release tag `tag`, so a release links to the tree it was built from. A first
@@ -409,7 +409,7 @@ export function buildAdaptedMeta(
         note: sidecar.originalLanguage ? `Upstream ${sidecar.originalLanguage} source` : "Upstream source",
       },
       {
-        label: `ratchet-chess/uci-over-wasi (adapted/${slug})`,
+        label: `${repoShortName(REPO_URL)} (adapted/${slug})`,
         url: adaptationUrl(slug, tag),
         role: "source",
         note: "UCI over WASI adaptation patches and build script",
