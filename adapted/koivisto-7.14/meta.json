@@ -9,9 +9,9 @@
     "Finn Eggers"
   ],
   "originalLanguage": "C++",
-  "originalLicenseNote": "Engine source under GPL-3.0-or-later; embeds the network default.net from https://github.com/Luecx/KoivistoNetworks (MIT), at the commit its tree names for the networks submodule.",
+  "originalLicenseNote": "Engine source under GPL-3.0-or-later; embeds the network default.net from https://github.com/Luecx/KoivistoNetworks at commit 59373a7ead2bf3996b07ebc875db0b3e27bdc26c, the commit its tree names for the networks submodule, under the MIT License in that repository's LICENSE file at that commit.",
   "cpwPage": "Koivisto",
-  "blurb": "Koivisto 7.14 is a February 2022 development build of Kim Kåhre and Finn Eggers' GPL C++ UCI chess engine, first released in 2020 and on its own NNUE since version 5.0, the version that won League 2 of TCEC Season 22, after 7.13 had won League 3. It pairs singular extensions with multi-cut, ProbCut, razoring, reverse futility and null-move pruning that both weigh the opponent's threats, late-move, history and SEE pruning, internal iterative reductions, and capture, threat, counter-move and follow-up histories with an embedded NNUE of 16 horizontally mirrored king buckets, a 512-wide ReLU layer and one output. Adapted to UCI over WASI on the poll helper, its SSE2 net code compiled to WebAssembly SIMD through SIMDe.",
+  "blurb": "Koivisto 7.14 is the February 2022 development version 7.14 (no release tag) of Kim Kåhre and Finn Eggers' GPL C++ UCI chess engine, first released in 2020 and on its own NNUE since version 5.0, the version that won League 2 of TCEC Season 22, after 7.13 had won League 3. It pairs singular extensions with multi-cut, ProbCut, razoring, reverse futility and null-move pruning that both weigh the opponent's threats, late-move, history and SEE pruning, internal iterative reductions, and capture, threat, counter-move and follow-up histories with an embedded NNUE of 16 horizontally mirrored king buckets, a 512-wide ReLU layer and one output. Adapted to UCI over WASI on the poll helper, its SSE2 net code compiled to WebAssembly SIMD through SIMDe.",
   "results": [
     {
       "where": "TCEC Season 22 League 2",
