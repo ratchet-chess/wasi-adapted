@@ -1,0 +1,109 @@
+{
+  "name": "Tucano",
+  "version": "9.02",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-11-23",
+  "year": 2020,
+  "originalAuthors": [
+    "Alcides Schulz"
+  ],
+  "originalLanguage": "C",
+  "cpwPage": "Tucano",
+  "blurb": "Tucano 9.02 is the November 2020 development version of Alcides Schulz's GPL-licensed C chess engine for XBoard and UCI, first released in 2012, that took third place in the TCEC Season 20 League 4 the next month. It pairs magic bitboards and aspiration-window PVS with mate distance pruning, razoring, static null-move, null-move and ProbCut pruning, a depth reduction where the hash table has no entry, after ProDeo, move-count and futility pruning of quiet moves with bad histories, singular and check extensions and late-move reductions, with killer, counter-move and good and bad history ordering, and a hand-crafted tapered evaluation of material, mobility, king safety and pawn structure. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 20 League 4 (Tucano 9.02_dev)",
+      "result": "3rd (10½/18)",
+      "date": "2020-12",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its search thread, and Threads fixed to 1. Compared with the native popcnt build over a position file, because its bench is a console command. No Syzygy tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS, with aspiration windows around the last iteration's score."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "Alpha and beta are bounded by the shortest mates still possible."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides shallow nodes far below alpha."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null-Move Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns at low depths."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning where the side to move keeps its advantage after an extra opponent move."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Captures that hold a raised beta at a low depth cut the node."
+    },
+    {
+      "key": "Internal_Iterative_Reductions",
+      "label": "Hash-Miss Reductions",
+      "group": "Search",
+      "implementation": "A node the transposition table does not hold is searched shallower, an idea from ProDeo."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Move Count & Futility Pruning",
+      "group": "Search",
+      "implementation": "Late quiet moves with bad histories are pruned, and futility margins come from cutoff histories."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Check Extensions",
+      "group": "Search",
+      "implementation": "The hash move is extended when a half-depth search of the others fails low; safe checks too."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Late quiet moves are reduced, more for bad histories at depth and move count."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "Killers, Counter-Moves & History",
+      "group": "Ordering",
+      "implementation": "Two killers, a counter-move, and good and bad history counts for quiet moves."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A shared table of 16-byte entries with an age, and evaluation and pawn caches."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Material, piece-square, mobility, king safety, passed pawn and pawn structure terms, tapered by phase."
+    }
+  ]
+}

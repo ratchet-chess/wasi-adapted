@@ -1,0 +1,169 @@
+diff --git a/globals.h b/globals.h
+index 81d832b..ad5bbc3 100644
+--- a/globals.h
++++ b/globals.h
+@@ -848,6 +848,13 @@ int     pawn_is_candidate(BOARD *board, int pcsq, int color);
+ 
+ #define TB_NO_STDBOOL
+ #include "fathom/tbprobe.h"
++#ifdef __wasi__
++// UCI over WASI: the helper, and the UCI loop's state, which the search's time check now reads
++#include "uci_wasi.h"
++extern int uci_is_pondering;
++extern int uci_is_infinite;
++void uci_wasi_heard(int heard);
++#endif
+ 
+ U32 egtb_probe_wdl(BOARD *board, int depth, int ply);
+ 
+diff --git a/main.c b/main.c
+index 282f69d..13bcc63 100644
+--- a/main.c
++++ b/main.c
+@@ -140,7 +140,14 @@ int main(int argc, char *argv[])
+             continue;
+         }
+ 
++#ifdef __wasi__
++        // UCI over WASI: the helper owns stdin, and gives each line without its line end
++        const char *input = uci_getline();
++        if (!input) return 0;
++        snprintf(line, MAX_READ, "%s\n", input);
++#else
+         if (!fgets(line, MAX_READ, stdin)) return 0;
++#endif
+     
+         if (line[0] == '\n') continue;
+         
+@@ -594,6 +601,9 @@ void speed_test(void)
+ int valid_threads(int threads) {
+     if (threads < MIN_THREADS) threads = MIN_THREADS;
+     if (threads > MAX_THREADS) threads = MAX_THREADS;
++#ifdef __wasi__
++    threads = 1; // UCI over WASI: a module starts no thread
++#endif
+     return threads;
+ }
+ 
+@@ -603,6 +613,9 @@ int valid_threads(int threads) {
+ int valid_hash_size(int hash_size) {
+     if (hash_size < MIN_HASH_SIZE) hash_size = MIN_HASH_SIZE;
+     if (hash_size > MAX_HASH_SIZE) hash_size = MAX_HASH_SIZE;
++#ifdef __wasi__
++    if (hash_size > 1024) hash_size = 1024; // UCI over WASI: the Hash option's maximum
++#endif
+     return hash_size;
+ }
+ 
+diff --git a/protocol_uci.c b/protocol_uci.c
+index c2e452c..a1d70fa 100644
+--- a/protocol_uci.c
++++ b/protocol_uci.c
+@@ -30,6 +30,19 @@ void *execute_uci_go(void *line);
+ void parse_uci_position(char *line);
+ void remove_line_feed_chars(char *line);
+ 
++#ifdef __wasi__
++// UCI over WASI: what the UCI loop's stop and ponderhit did, for what the helper heard
++void uci_wasi_heard(int heard)
++{
++    if (heard & UCI_STOP) {
++        main_game.search.abort = TRUE;
++        uci_is_infinite = FALSE;
++        uci_is_pondering = FALSE;
++    }
++    if (heard & UCI_PONDERHIT) uci_is_pondering = FALSE;
++}
++#endif
++
+ #define HASH_OPTION_STRING "setoption name Hash value "
+ #define THREADS_OPTION_STRING "setoption name Threads value "
+ #define SYZYGY_OPTION_STRING "setoption name SyzygyPath value "
+@@ -44,8 +57,14 @@ void uci_loop(char *engine_name, char *engine_version, char *engine_author) {
+     // UCI initialization
+     printf("id name %s %s\n", engine_name, engine_version);
+     printf("id author %s\n", engine_author);
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++    printf("option name Hash type spin default 64 min %d max %d\n", MIN_HASH_SIZE, 1024);
++    printf("option name Threads type spin default 1 min %d max %d\n", MIN_THREADS, 1);
++#else
+     printf("option name Hash type spin default 64 min %d max %d\n", MIN_HASH_SIZE, MAX_HASH_SIZE);
+     printf("option name Threads type spin default 1 min %d max %d\n", MIN_THREADS, MAX_THREADS);
++#endif
+     printf("option name SyzygyPath type string default <empty>\n");
+     printf("option name Ponder type check default false\n");
+     printf("uciok\n");
+@@ -54,9 +73,16 @@ void uci_loop(char *engine_name, char *engine_version, char *engine_author) {
+ 
+         fflush(stdout);
+ 
++#ifdef __wasi__
++        // UCI over WASI: the helper owns stdin, and gives each line without its line end
++        const char *line = uci_getline();
++        if (!line) return;
++        snprintf(uci_line, MAX_READ, "%s", line);
++#else
+         if (!fgets(uci_line, MAX_READ, stdin)) return;
+ 
+         remove_line_feed_chars(uci_line);
++#endif
+ 
+         if (!strcmp(uci_line, "isready")) {
+             printf("readyok\n");
+@@ -103,7 +129,11 @@ void uci_loop(char *engine_name, char *engine_version, char *engine_author) {
+             uci_is_pondering = FALSE;
+             // execute the go command in a new thread
+             strcpy(go_line, uci_line);
++#ifdef __wasi__
++            execute_uci_go(go_line); // UCI over WASI: the search runs on the UCI thread, and polls the helper
++#else
+             THREAD_CREATE(go_thread, execute_uci_go, go_line);
++#endif
+             continue;
+         }
+ 
+@@ -116,7 +146,9 @@ void uci_loop(char *engine_name, char *engine_version, char *engine_author) {
+             main_game.search.abort = TRUE;
+             uci_is_infinite = FALSE;
+             uci_is_pondering = FALSE;
+-            THREAD_WAIT(go_thread);
++#ifndef __wasi__
++            THREAD_WAIT(go_thread); // UCI over WASI: no search thread to wait for
++#endif
+             continue;
+         }
+ 
+@@ -204,11 +236,16 @@ void *execute_uci_go(void *pv_line)
+     // search
+     search_run(&main_game, &game_settings);
+ 
++#ifdef __wasi__
++    // UCI over WASI: a finished ponder or infinite search waits in the helper for its ponderhit or stop
++    while (uci_is_pondering || (uci_is_infinite && !main_game.search.abort)) uci_wasi_heard(uci_wait());
++#else
+     // Ponder: if search finish early have to wait for stop or ponderhit commands from uci
+     while (uci_is_pondering);
+ 
+     // Infinite: if search finish early have to wait for stop command from uci
+     if (uci_is_infinite) while (!main_game.search.abort);
++#endif
+ 
+     // print move
+     char move_string[10];
+diff --git a/search_utils.c b/search_utils.c
+index 469e03d..583d544 100644
+--- a/search_utils.c
++++ b/search_utils.c
+@@ -131,6 +131,11 @@ void check_time(GAME *search_data)
+     if (search_data->search.nodes & TIME_CHECK) {
+         return;
+     }
++#ifdef __wasi__
++    // UCI over WASI: the search runs on the UCI thread, so it hears its input here, from the second check on, so a
++    // stop finds a move; the helper answers isready itself
++    if (search_data->search.nodes != 0) uci_wasi_heard(uci_poll(uci_is_infinite || uci_is_pondering));
++#endif
+     UINT current_time = util_get_time();
+     if (current_time >= search_data->search.extended_finish_time) {
+         search_data->search.abort = TRUE;

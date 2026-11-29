@@ -1,0 +1,11 @@
+# Tucano 9.02, by Alcides Schulz. Its files state the GPL, version 3 or any later version. The repo tags 9.00 only:
+# the commit is "cleanup files", the last whose version string is 9.02, the version of TCEC Season 20 as 9.02_dev.
+url=https://github.com/alcides-schulz/Tucano
+commit=10afd593cec2f134b26b3893b2e3f625028a09d3
+dir=src
+license=GPL-3.0-or-later
+module=tucano.wasm
+# Its bench is a console command, with no command line to start it. A go with a depth and no clock gets no time, so
+# the movetime is the engine's largest.
+compare=positions
+go="depth 14 movetime 10000000"
