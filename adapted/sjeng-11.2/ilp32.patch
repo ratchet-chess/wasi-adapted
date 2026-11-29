@@ -1,0 +1,12 @@
+--- a/ecache.c
++++ b/ecache.c
+@@ -64,7 +64,8 @@
+       ECacheHits++;  
+ 
+       *in_cache = 1;
+-      *score = ECache[index].score;
++      /* the gate: the score as a 32-bit long reads it back, signed, as the module and the release's 32-bit builds do */
++      *score = (int) ECache[index].score;
+     }
+ }
+ 

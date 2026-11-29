@@ -1,0 +1,28 @@
+# Sjeng 11.2, by Gian-Carlo Pascutto. COPYING is the GNU General Public License, version 2, and each source file
+# says "either version 2 of the License, or (at your option) any later version". The README names Nalimov's
+# tablebase code, tbindex.cpp and tbdecode.h, as under other terms; this tree does not hold those files, and
+# probe.c, Pascutto's own GPL hooks, compiles to stubs since it undefines USE_EGTB.
+# The author's repo, tag v11.2: its tree is byte for byte Debian's sjeng_11.2.orig.tar.gz. 11.2 is the last free
+# release, of 2002-01-02, published beside the closed 12.7 from which Deep Sjeng grew; CPW gives the open Sjeng no
+# top-three place, and its events of 2001 and 2002 played versions of their own.
+url=https://github.com/gcp/sjeng
+commit=e2b550def1ae1fb423f6990027334c7cd432c550
+license=GPL-2.0-or-later
+module=sjeng.wasm
+# It speaks XBoard, protocol version 2, and has no bench. The module speaks UCI through the XBoard shim
+# (helper/uci_xboard.c). The native build is driven over XBoard by tools/positions.ts --xboard, with the lines the
+# shim sends. Its thinking lines come at each new best move, so the node count is the one of "Nodes: N", which it
+# prints after each search that plays a move, mate and draw included; the module's rewrite of its output makes that
+# line a thinking line for the shim. A search that ends the game before Sjeng moves prints none.
+# Both builds play its built-in settings, those it takes where it finds no sjeng.rc in its folder: no one-reply or
+# recapture extension, 300000 table entries. The release's sjeng.rc is a sample, which its README asks the user to
+# adjust; a module has no files to read it from.
+compare=positions
+go="depth 8"
+native=xboard
+xboard_nodes='Nodes: ([0-9]+) '
+# The eval cache keeps a score as an unsigned int and reads it back into a long. Where a long has 32 bits, in the
+# module and in the 32-bit builds of its day, a negative score comes back as it went in; in a native x86-64 build
+# it comes back as 2^32 less its size, above any mate score, and the search goes another way. The gate reads it back
+# as an int in the native build and in a second module, where it changes nothing.
+gate=ilp32.patch

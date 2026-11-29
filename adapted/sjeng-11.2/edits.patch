@@ -1,0 +1,178 @@
+--- a/extvars.h
++++ b/extvars.h
+@@ -129,10 +129,18 @@
+ 
+ extern int phase;
+ 
++#ifdef __wasi__
++/* UCI over WASI: a wasm object has no common symbols, so the header declares these, and sjeng.c defines them */
++extern FILE *lrn_standard;
++extern FILE *lrn_zh;
++extern FILE *lrn_suicide;
++extern FILE *lrn_losers;
++#else
+ FILE *lrn_standard;
+ FILE *lrn_zh;
+ FILE *lrn_suicide;
+ FILE *lrn_losers;
++#endif
+ extern int bestmovenum;
+ 
+ extern int ugly_ep_hack;
+--- a/learn.c
++++ b/learn.c
+@@ -63,6 +63,11 @@
+   else
+     return;
+ 
++#ifdef __wasi__
++  /* UCI over WASI: a module has no files, so its learn file never opened and it learns nothing */
++  if (*lrnfile == NULL) return;
++#endif
++
+   fseek(*lrnfile, 0, SEEK_SET);
+   fread(&number, sizeof(int), 1, *lrnfile);
+   fread(&next, sizeof(int), 1, *lrnfile);
+--- a/proof.c
++++ b/proof.c
+@@ -48,7 +48,12 @@
+ int iters;
+ int forwards;
+ int maxply;
++#ifdef __wasi__
++/* UCI over WASI: sjeng.c defines ply too, and a wasm object has no common symbols to merge the two */
++extern int ply;
++#else
+ int ply;
++#endif
+ int pn_time;
+ move_s pn_move;
+ move_s pn_saver;
+--- a/sjeng.c
++++ b/sjeng.c
+@@ -107,6 +107,11 @@
+   int automode;
+   rtime_t xstart_time;
+   
++#ifdef __wasi__
++  /* UCI over WASI: the shim first, before any output; xboard_line reads the thinking output */
++  uci_xboard_start(&(uci_xboard_engine){ "Sjeng 11.2", "Gian-Carlo Pascutto", 0, xboard_line });
++#endif
++
+   read_rcfile();
+   initialize_zobrist();
+  
+@@ -479,10 +484,18 @@
+ 
+       /* command parsing: */
+       if (!strcmp (input, "quit")) {
++#ifdef __wasi__
++	/* UCI over WASI: a module has no files, so the learn files never opened, and fclose(NULL) traps */
++	if (lrn_standard) fclose(lrn_standard);
++	if (lrn_zh) fclose(lrn_zh);
++	if (lrn_suicide) fclose(lrn_suicide);
++	if (lrn_losers) fclose(lrn_losers);
++#else
+ 	fclose(lrn_standard);
+ 	fclose(lrn_zh);
+ 	fclose(lrn_suicide);
+ 	fclose(lrn_losers);
++#endif
+ 	free_hash();
+ 	free_ecache();
+ 	exit (EXIT_SUCCESS);
+@@ -497,10 +510,18 @@
+ 	    }
+ 	  else
+ 	    {
++#ifdef __wasi__
++	      /* UCI over WASI: as at quit, the learn files never opened */
++	      if (lrn_standard) fclose(lrn_standard);
++	      if (lrn_zh) fclose(lrn_zh);
++	      if (lrn_suicide) fclose(lrn_suicide);
++	      if (lrn_losers) fclose(lrn_losers);
++#else
+ 	      fclose(lrn_standard);
+ 	      fclose(lrn_zh);
+ 	      fclose(lrn_suicide);
+ 	      fclose(lrn_losers);
++#endif
+ 	      free_hash();
+ 	      free_ecache();
+ 	      exit (EXIT_SUCCESS);
+--- a/sjeng.h
++++ b/sjeng.h
+@@ -39,6 +39,12 @@
+ #define NDEBUG 
+ #include <assert.h>
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int xboard_line(const char *line, char *out, size_t size);
++#endif
++
+ #define DIE (*(int *)(NULL) = 0)
+ 
+ /* GCP : my code uses WHITE=0 and BLACK=1 so reverse this */
+--- a/utils.c
++++ b/utils.c
+@@ -846,6 +846,41 @@
+ }
+ 
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: Sjeng's output as the XBoard thinking lines the shim reads, "ply score time nodes pv" with the time
++ * in centiseconds and a mate as 100000 + N moves. A thinking line keeps its form, with its mate score converted;
++ * a fail low or high, marked !, !! or ??, is dropped. "Nodes: N", which it prints after each search before its
++ * move, is the one line that holds the whole search's node count, so it becomes a thinking line too, with the
++ * depth, score and time of the search's last one.
++ */
++static long xboard_score (long v) {
++  if (v > INF-1000) return 100000 + (INF-v)/2;
++  if (v < -(INF-1000)) return -100000 - (INF+v)/2;
++  return v;
++}
++
++int xboard_line (const char *line, char *out, size_t size) {
++  static int depth;
++  static long score, cs;
++  int d, n;
++  long v, t, nodes;
++
++  if (sscanf (line, "Nodes: %ld", &nodes) == 1) {
++    snprintf (out, size, "%d %ld %ld %ld", depth, score, cs, nodes);
++    depth = 0, score = 0, cs = 0;
++    return 1;
++  }
++  if (sscanf (line, "%d %ld %ld %ld%n", &d, &v, &t, &nodes, &n) == 4) {
++    if (strstr (line+n, " !") || strstr (line+n, " ??")) return -1;
++    depth = d, score = xboard_score (v), cs = t;
++    snprintf (out, size, "%d %ld %ld %ld%s", d, score, t, nodes, line+n);
++    return 1;
++  }
++  return 0;
++}
++#endif
++
+ void rinput (char str[], int n, FILE *stream) {
+ 
+   /* My input function - reads in up to n-1 characters from stream, or until
+@@ -1037,11 +1072,16 @@
+   int c;
+ 
+ #ifdef HAVE_SELECT
++#ifdef __wasi__
++  /* UCI over WASI: the shim says whether a line waits, in place of select on fd 0 */
++  if (uci_xboard_poll())
++#else
+   FD_ZERO(&read_fds);
+   FD_SET(0,&read_fds);
+   timeout.tv_sec = timeout.tv_usec = 0;
+   select(1,&read_fds,NULL,NULL,&timeout);
+   if(FD_ISSET(0,&read_fds)) 
++#endif
+     {
+       c = getc(stdin);
+ 

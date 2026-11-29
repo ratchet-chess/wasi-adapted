@@ -1,0 +1,97 @@
+{
+  "name": "Sjeng",
+  "version": "11.2",
+  "historical": true,
+  "eval": "hce",
+  "date": "2002-01-02",
+  "year": 2002,
+  "originalAuthors": [
+    "Gian-Carlo Pascutto"
+  ],
+  "originalLanguage": "C",
+  "cpwPage": "Sjeng",
+  "blurb": "Sjeng 11.2 is the January 2002 free release of Gian-Carlo Pascutto's GPL chess and chess-variants engine in C, published beside the closed 12.7 from which Deep Sjeng grew. Begun from Adrien Regimbald's Faile, it plays chess, crazyhouse, bughouse, suicide and losers over XBoard. For chess it searches a 12x12 mailbox by PVS within an aspiration window, with an adaptive null move, check extensions, extended futility pruning and limited razoring, ordered by the table move, SEE, killers and history; suicide and losers turn to proof-number search. Adapted to UCI over WASI through the XBoard shim, which speaks UCI for it inside the module.",
+  "results": [
+    {
+      "where": "DOCCC 2001, Leiden (a Sjeng of the time)",
+      "result": "11th (5/11)",
+      "date": "2001-11",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build: Sjeng keeps its own XBoard command loop, and the XBoard shim speaks UCI to the host for it, through the C poll helper; the shim's poll stands in for its select on standard input. A rewrite of its output gives the shim its mate scores in XBoard's form, drops its fail-high and fail-low lines, and makes the summary it prints after each search, the one line with the whole search's node count, a thinking line. It plays its built-in settings, as where no sjeng.rc is found, and a module has no files, so it has no opening book and learns nothing. The native build is compared through the same XBoard lines; its eval cache reads a score back through a 64-bit long, unlike the 32-bit builds of its day and the module, so the comparison takes a gate for that.",
+  "features": [
+    {
+      "key": "Mailbox",
+      "label": "12x12 Mailbox",
+      "group": "Board",
+      "implementation": "A 144-square board with a two-square border, piece lists and incremental Zobrist keys."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Alpha-beta with a null window after the first move at PV nodes, under iterative deepening."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Window",
+      "group": "Search",
+      "implementation": "A window of 35 around the last score, widened to 350 and then opened on a fail."
+    },
+    {
+      "key": "Null_Move_Pruning#AdaptiveNullMovePruning",
+      "label": "Adaptive Null Move",
+      "group": "Search",
+      "implementation": "A null move whose reduction grows with depth, and whose mate-threat result extends the node."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Check Extensions",
+      "group": "Search",
+      "implementation": "One ply for a position in check, up to twice the iteration's depth in plies."
+    },
+    {
+      "key": "Futility_Pruning#Extended_Futility_Pruning",
+      "label": "Extended Futility Pruning",
+      "group": "Search",
+      "implementation": "Margins of 150 and 500 on material at frontier and pre-frontier nodes, pruning moves that cannot lift the score to alpha."
+    },
+    {
+      "key": "Razoring#LimitedRazoring",
+      "label": "Limited Razoring",
+      "group": "Search",
+      "implementation": "At pre-pre-frontier nodes a position 900 below alpha on material is searched a ply shallower."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Captures and promotions with SEE and delta pruning, and a table of its own."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "The table move, captures by SEE, three killers per ply, then a from-to history."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Tables",
+      "group": "Tables",
+      "implementation": "Depth-preferred and always-replace tables, with a mate-threat flag kept per entry."
+    },
+    {
+      "key": "Proof-Number_Search",
+      "label": "Proof-Number Search",
+      "group": "Search",
+      "implementation": "Proof-number search in place of alpha-beta for suicide and losers."
+    },
+    {
+      "key": "Crazyhouse",
+      "label": "Crazyhouse & Bughouse",
+      "group": "Evaluation",
+      "implementation": "Drops, pieces in hand and partner play, with king safety and tropism tables scaled for drops."
+    }
+  ]
+}
