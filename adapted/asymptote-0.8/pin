@@ -1,0 +1,9 @@
+# Asymptote 0.8, by Maximilian Lupke. Its source files state the GNU General Public License, version 3 or any later
+# version; its Cargo.toml says GPL-3.0-only, and its LICENSE is the version 3 text.
+url=https://github.com/malu/asymptote
+commit=930d3b6562b12285d8c8ff8be70ed1119952e778
+license=GPL-3.0-or-later
+module=asymptote.wasm
+# its bench: 50 positions at depth 12, from the command line
+compare=bench
+nodes=31656459

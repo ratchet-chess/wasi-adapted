@@ -1,0 +1,376 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 581c8e5..b1ec07a 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -10,6 +10,9 @@ arrayvec = "0.4.11"
+ crossbeam = "0.7"
+ rand = "0.5.0"
+ shakmaty = "0.16.1"
++
++# UCI over WASI: a module opens no files, so it has no tablebases, and shakmaty-syzygy's file access has no WASI form
++[target.'cfg(not(target_os = "wasi"))'.dependencies]
+ shakmaty-syzygy = "0.13"
+ 
+ [profile.release]
+diff --git a/src/main.rs b/src/main.rs
+index dce615f..96da619 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -35,6 +35,11 @@ pub mod position;
+ mod repetitions;
+ mod search;
+ mod search_controller;
++#[cfg(not(target_os = "wasi"))]
++mod syzygy;
++// UCI over WASI: a module opens no files, so its tablebases are the native build's with no SyzygyPath: none
++#[cfg(target_os = "wasi")]
++#[path = "syzygy_wasi.rs"]
+ mod syzygy;
+ mod time;
+ mod tt;
+@@ -42,6 +47,9 @@ mod tt;
+ mod tune;
+ mod types;
+ mod uci;
++// UCI over WASI: the poll helper, which owns stdin
++#[cfg(target_os = "wasi")]
++mod uci_wasi;
+ 
+ use crate::bench::run_benchmark;
+ use crate::magic::initialize_magics;
+diff --git a/src/search.rs b/src/search.rs
+index d0b435a..c13bc1c 100644
+--- a/src/search.rs
++++ b/src/search.rs
+@@ -26,6 +26,9 @@ use crate::position::*;
+ use crate::repetitions::Repetitions;
+ use crate::search_controller::PersistentOptions;
+ use crate::syzygy::Syzygy;
++// UCI over WASI: the types of the tablebases' results, from the module's stand-in for them
++#[cfg(target_os = "wasi")]
++use crate::syzygy as shakmaty_syzygy;
+ use crate::time::*;
+ use crate::tt::*;
+ 
+diff --git a/src/search_controller.rs b/src/search_controller.rs
+index 4636e17..27a48ae 100644
+--- a/src/search_controller.rs
++++ b/src/search_controller.rs
+@@ -167,6 +167,11 @@ impl SearchController {
+     fn handle_ucinewgame(&mut self) {
+         self.position = STARTING_POSITION;
+         self.hasher.from_position(&self.position);
++        // UCI over WASI: a module's memory never shrinks, so the old table goes before the new one is allocated
++        #[cfg(target_os = "wasi")]
++        {
++            self.tt = TT::new(0);
++        }
+         self.tt = TT::new(self.options.hash_bits);
+         self.repetitions = Repetitions::new(100);
+         self.repetitions.push_position(self.hasher.get_hash());
+@@ -175,12 +180,25 @@ impl SearchController {
+     fn handle_uci(&mut self) {
+         println!("id name Asymptote 0.8");
+         println!("id author Maximilian Lupke");
+-        println!("option name Hash type spin default 1 min 0 max 65536");
+-        println!("option name Threads type spin default 1 min 1 max 256");
++        #[cfg(not(target_os = "wasi"))]
++        {
++            println!("option name Hash type spin default 1 min 0 max 65536");
++            println!("option name Threads type spin default 1 min 1 max 256");
++        }
++        // UCI over WASI: the Hash maximum of the adapted engines, and one thread
++        #[cfg(target_os = "wasi")]
++        {
++            println!("option name Hash type spin default 1 min 0 max 1024");
++            println!("option name Threads type spin default 1 min 1 max 1");
++        }
+         println!("option name ShowPVBoard type check default false");
+         println!("option name MoveOverhead type spin default 10 min 0 max 10000");
+-        println!("option name SyzygyPath type string default <empty>");
+-        println!("option name SyzygyProbeDepth type spin default 0 min 0 max 127");
++        // UCI over WASI: a module opens no files, so it offers no tablebases
++        #[cfg(not(target_os = "wasi"))]
++        {
++            println!("option name SyzygyPath type string default <empty>");
++            println!("option name SyzygyProbeDepth type spin default 0 min 0 max 127");
++        }
+         self.handle_ucinewgame();
+         println!("uciok");
+     }
+@@ -212,9 +230,20 @@ impl SearchController {
+         match name.as_ref() {
+             "hash" => {
+                 if let Ok(mb) = value.parse::<usize>() {
++                    // UCI over WASI: Hash's maximum, which keeps the size inside a 32-bit usize, and the old table
++                    // goes before the new one is allocated, since a module's memory never shrinks
++                    #[cfg(target_os = "wasi")]
++                    let mb = {
++                        self.tt = TT::new(0);
++                        mb.min(1024)
++                    };
+                     let hash_buckets = 1024 * 1024 * mb / 64; // 64 bytes per hash bucket
+                     let power_of_two = (hash_buckets + 1).next_power_of_two() / 2;
+                     let bits = power_of_two.trailing_zeros();
++                    // UCI over WASI: a 64-bit count, as natively, where Hash 0 makes power_of_two 0: usize has 32
++                    // bits in a module
++                    #[cfg(target_os = "wasi")]
++                    let bits = (power_of_two as u64).trailing_zeros();
+                     self.tt = TT::new(u64::from(bits));
+                     self.options.hash_bits = u64::from(bits);
+                 } else {
+@@ -223,6 +252,9 @@ impl SearchController {
+             }
+             "threads" => {
+                 if let Ok(threads) = value.parse::<usize>() {
++                    // UCI over WASI: a module starts no thread
++                    #[cfg(target_os = "wasi")]
++                    let threads = threads.min(1);
+                     self.options.threads = threads;
+                 } else {
+                     eprintln!("Unable to parse value '{}' as integer", value);
+diff --git a/src/syzygy_wasi.rs b/src/syzygy_wasi.rs
+new file mode 100644
+index 0000000..df5d192
+--- /dev/null
++++ b/src/syzygy_wasi.rs
+@@ -0,0 +1,90 @@
++/* Asymptote, a UCI chess engine
++   Copyright (C) 2018-2020  Maximilian Lupke
++
++   This program is free software: you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation, either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program.  If not, see <https://www.gnu.org/licenses/>.
++*/
++
++// UCI over WASI: the module's syzygy.rs. A module opens no files, so it has no tablebases: every probe finds no
++// table, as the native build's does with no SyzygyPath. The types are the ones search.rs names from
++// shakmaty-syzygy, which has no WASI form.
++
++use std::path::Path;
++
++use crate::movegen::Move;
++use crate::position::Position;
++
++#[derive(Debug, Copy, Clone, Eq, PartialEq)]
++pub enum Wdl {
++    Loss,
++    BlessedLoss,
++    Draw,
++    CursedWin,
++    Win,
++}
++
++impl Wdl {
++    pub fn from_dtz_after_zeroing(dtz: Dtz) -> Wdl {
++        match dtz.0 {
++            n if -100 <= n && n <= -1 => Wdl::Loss,
++            n if n < -100 => Wdl::BlessedLoss,
++            0 => Wdl::Draw,
++            n if 100 < n => Wdl::CursedWin,
++            _ => Wdl::Win,
++        }
++    }
++}
++
++#[derive(Debug, Copy, Clone, Eq, PartialEq)]
++pub struct Dtz(pub i32);
++
++impl std::ops::Neg for Dtz {
++    type Output = Dtz;
++
++    fn neg(self) -> Dtz {
++        Dtz(-self.0)
++    }
++}
++
++impl Dtz {
++    pub fn add_plies(self, plies: i32) -> Dtz {
++        Dtz(self.0.signum() * (self.0.abs() + plies))
++    }
++}
++
++pub struct Syzygy;
++
++impl Syzygy {
++    pub fn new() -> Self {
++        Syzygy
++    }
++
++    pub fn add_directory<P: AsRef<Path>>(&mut self, _path: P) {}
++
++    // shakmaty-syzygy's MAX_PIECES for standard chess
++    pub fn get_max_pieces(&self) -> usize {
++        7
++    }
++
++    pub fn dtz(&self, _position: &Position) -> Option<Dtz> {
++        None
++    }
++
++    pub fn wdl(&self, _position: &Position) -> Option<Wdl> {
++        None
++    }
++
++    pub fn best_move(&self, _position: &Position) -> Option<(Move, Dtz)> {
++        None
++    }
++}
+diff --git a/src/time.rs b/src/time.rs
+index bb5f1e0..d0c48a8 100644
+--- a/src/time.rs
++++ b/src/time.rs
+@@ -50,6 +50,10 @@ pub struct TimeManager {
+     dynamic: DynamicTimeManagement,
+ 
+     times_checked: u64,
++
++    // UCI over WASI: the search polls its input once its first iteration has given it a move
++    #[cfg(target_os = "wasi")]
++    polls: bool,
+ }
+ 
+ #[derive(Copy, Clone, Default)]
+@@ -75,6 +79,8 @@ impl TimeManager {
+             move_overhead,
+             dynamic: DynamicTimeManagement::default(),
+             times_checked: 0,
++            #[cfg(target_os = "wasi")]
++            polls: false,
+         };
+ 
+         tm.update(position, control);
+@@ -87,6 +93,10 @@ impl TimeManager {
+         self.control = control;
+         self.searching_for_white = position.white_to_move;
+         self.times_checked = 0;
++        #[cfg(target_os = "wasi")]
++        {
++            self.polls = false;
++        }
+         self.abort.store(false, sync::atomic::Ordering::SeqCst);
+ 
+         if let TimeControl::Variable {
+@@ -120,12 +130,27 @@ impl TimeManager {
+     }
+ 
+     pub fn check_for_stop(&mut self) {
++        // UCI over WASI: the search hears its input here, where it reads the stop flag that the UCI thread sets
++        // natively. Only go infinite is unbounded: the engine gives every other go a limit. It starts after the first
++        // iteration, because at the end of input the helper reports a stop on the first poll of an unbounded search.
++        #[cfg(target_os = "wasi")]
++        if self.polls {
++            let unbounded = self.control == TimeControl::Infinite;
++            if crate::uci_wasi::poll(unbounded) & crate::uci_wasi::STOP != 0 {
++                self.abort.store(true, sync::atomic::Ordering::SeqCst);
++            }
++        }
+         if self.abort.load(sync::atomic::Ordering::Relaxed) {
+             self.force_stop = true;
+         }
+     }
+ 
+     pub fn start_another_iteration(&mut self, ply: Ply) -> bool {
++        // UCI over WASI: the first iteration has given the search a move
++        #[cfg(target_os = "wasi")]
++        {
++            self.polls = ply > 1;
++        }
+         self.check_for_stop();
+         if ply == MAX_PLY || self.force_stop {
+             return false;
+diff --git a/src/uci.rs b/src/uci.rs
+index abd4ae5..e3dc387 100644
+--- a/src/uci.rs
++++ b/src/uci.rs
+@@ -27,8 +27,13 @@ use std::sync;
+ use std::thread;
+ 
+ pub struct UCI {
++    #[cfg(not(target_os = "wasi"))]
+     _main_thread: thread::JoinHandle<()>,
++    #[cfg(not(target_os = "wasi"))]
+     main_thread_tx: sync::mpsc::Sender<UciCommand>,
++    // UCI over WASI: a module has one thread, so the search controller runs on the UCI thread
++    #[cfg(target_os = "wasi")]
++    controller: SearchController,
+     abort: sync::Arc<sync::atomic::AtomicBool>,
+ }
+ 
+@@ -55,6 +60,7 @@ pub struct GoParams {
+ }
+ 
+ impl UCI {
++    #[cfg(not(target_os = "wasi"))]
+     pub fn new() -> UCI {
+         let (main_tx, main_rx) = sync::mpsc::channel();
+         let abort = sync::Arc::new(sync::atomic::AtomicBool::new(false));
+@@ -70,6 +76,44 @@ impl UCI {
+         }
+     }
+ 
++    // UCI over WASI: the search controller that the main thread runs natively, on this thread
++    #[cfg(target_os = "wasi")]
++    pub fn new() -> UCI {
++        let abort = sync::Arc::new(sync::atomic::AtomicBool::new(false));
++        UCI {
++            controller: SearchController::new(STARTING_POSITION, sync::Arc::clone(&abort)),
++            abort,
++        }
++    }
++
++    // UCI over WASI: the loop reads its lines through the poll helper, and gives each command that it sends to the
++    // main thread natively to the search controller on this thread, through a channel that holds that one command.
++    // The search hears its input at its periodic check (TimeManager::check_for_stop).
++    #[cfg(target_os = "wasi")]
++    pub fn run(&mut self) {
++        while let Some(line) = crate::uci_wasi::getline() {
++            match UciCommand::from(line.as_ref()) {
++                UciCommand::Quit => return,
++                UciCommand::Stop => {
++                    self.abort.store(true, sync::atomic::Ordering::SeqCst);
++                }
++                UciCommand::Bench => {
++                    run_benchmark(12, sync::Arc::clone(&self.abort));
++                }
++                UciCommand::Tune(filename) => {
++                    tune(&filename);
++                }
++                cmd => {
++                    let (tx, rx) = sync::mpsc::channel();
++                    tx.send(cmd).unwrap();
++                    drop(tx);
++                    self.controller.looping(rx);
++                }
++            }
++        }
++    }
++
++    #[cfg(not(target_os = "wasi"))]
+     pub fn run(&mut self) {
+         let stdin = io::stdin();
+         let lock = stdin.lock();
+@@ -231,6 +275,14 @@ impl<'a> From<&'a str> for GoParams {
+             }
+         }
+ 
++        // UCI over WASI: a go with no clock is read as go infinite, so that it gets a bestmove; natively it panics
++        #[cfg(target_os = "wasi")]
++        {
++            if wtime.is_none() && btime.is_none() {
++                return result;
++            }
++        }
++
+         GoParams {
+             time_control: TimeControl::Variable {
+                 wtime: wtime.unwrap(),

@@ -1,0 +1,111 @@
+{
+  "name": "Asymptote",
+  "version": "0.8",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-05-02",
+  "year": 2020,
+  "originalAuthors": [
+    "Maximilian Lupke"
+  ],
+  "originalLanguage": "Rust",
+  "originalLicenseNote": "Its source files grant the GPL, version 3 or any later version; its Cargo.toml names GPL-3.0-only, and its LICENSE is the version 3 text.",
+  "upstreamTag": "v0.8",
+  "cpwPage": "Asymptote",
+  "blurb": "Asymptote 0.8 is the May 2020 release of Maximilian Lupke's GPL-licensed Rust UCI chess engine, first released in 2018. It pairs fancy magic bitboards and ChaCha-seeded Zobrist keys with an aspiration-window principal variation search in fractional plies: static beta, null-move, ProbCut, futility, history leaf and SEE pruning, internal iterative deepening, check, recapture and singular extensions and late-move reductions, over a tapered hand-crafted evaluation with a pawn hash table and king safety. Adapted to UCI over WASI with its search controller on the UCI thread and the Rust poll helper.",
+  "results": [
+    {
+      "where": "TCEC Season 18 Qualification League",
+      "result": "2nd (11.5/22; promoted to the Third Division)",
+      "date": "2020-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the Rust poll helper: the search controller that the native build runs on its main thread runs on the UCI thread, and the search polls the helper where it reads its stop flag, every 128 node checks, from its second iteration. A bare go is read as go infinite, where the native build panics. A module opens no files, so it has no Syzygy tablebases and offers no SyzygyPath; its probes find no table, as the native build's do without one. Threads fixed to 1; Hash capped at 1024 MB. Its bench of 50 positions at depth 12 matches the native build's node count.",
+  "features": [
+    {
+      "key": "Magic_Bitboards#Fancy",
+      "label": "Fancy Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for sliding attacks, their magics found at startup from a ChaCha generator with a fixed seed."
+    },
+    {
+      "key": "Zobrist_Hashing",
+      "label": "Zobrist Hashing",
+      "group": "Board",
+      "implementation": "Keys from a ChaCha generator with a fixed seed, the same on every platform."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening with a 30 cp window around the last score, widened by half its size on each fail."
+    },
+    {
+      "key": "Depth#FractionalPlies",
+      "label": "Fractional Plies",
+      "group": "Search",
+      "implementation": "Depth is counted in 64ths of a ply, so an extension or reduction can be part of a ply."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Beta Pruning",
+      "group": "Search",
+      "implementation": "At shallow depth a static eval above beta by a depth-scaled margin returns beta."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A null move with a reduction that grows with the depth and with the eval's margin over beta, skipped in pawn endgames."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Away from PV nodes from depth 6, captures searched four plies shallower against beta plus 100 cut the node when one holds."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Ordering",
+      "implementation": "A node with no table move searches at a reduced depth first, in PV and non-PV nodes, to find one."
+    },
+    {
+      "key": "History_Leaf_Pruning",
+      "label": "History Leaf Pruning",
+      "group": "Search",
+      "implementation": "Near the leaves, the first quiet move with a negative history score ends the quiet moves, since they come in history order."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE Pruning",
+      "group": "Search",
+      "implementation": "At shallow depth, losing captures and quiet moves that fail a depth-scaled exchange test are skipped."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "The table move is extended one ply when a half-depth search without it fails below a depth-scaled margin under its table score, from depth 8."
+    },
+    {
+      "key": "Recapture_Extensions",
+      "label": "Check and Recapture Extensions",
+      "group": "Search",
+      "implementation": "Checks near the horizon or that keep material are extended one ply; a recapture one ply in PV nodes and half a ply elsewhere."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Quiet moves from depth 3 are reduced by one ply per eight of depth and move count, then re-searched when they raise alpha."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Middlegame and endgame scores of material, piece-square tables, mobility, pawn structure, outposts and king safety, blended by phase, with the pawn terms kept in a pawn hash table."
+    }
+  ]
+}
