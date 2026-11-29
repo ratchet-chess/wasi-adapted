@@ -16,6 +16,10 @@
 #                    (default bench)
 #                    positions: both builds give the same moves and node counts over positions.txt, each position
 #                    in a fresh process, searched by `go`, the go command's arguments (tools/positions.ts)
+#   bench_nodes      optional with compare=positions: after positions pass, also checks the native build and module
+#                    against this node count for `bench_args` (default bench)
+#   options          optional with compare=positions (UCI native builds): `Name=Value` UCI options separated by
+#                    semicolons or newlines, passed as `--option` to tools/positions.ts
 #   native           xboard: the native build speaks XBoard, and the module UCI through the XBoard shim
 #                    (helper/uci_xboard.h); compare=positions drives the native build with tools/positions.ts --xboard
 #   xboard_depth     with native=xboard, how the native build takes a depth: sd (default), or depth for an engine
@@ -25,9 +29,9 @@
 #   gate             a patch in this folder, for an engine whose comparison depends on something besides its search:
 #                    its standard library, its clock, the native build's threads or input, the native build's data
 #                    model (a 64-bit long where the engine's code assumes 32 bits), or the engine's own undefined
-#                    reads (uninitialized fields, reads past a table's end). The native build and a second
-#                    module are then built with it, and compare=positions compares those two. The module that is
-#                    checked and kept has the edits alone.
+#                    reads (uninitialized fields, reads past a table's end). The native build and a second module
+#                    are built with it, and the comparison (bench or positions) compares those two. The module that
+#                    is checked and kept has the edits alone.
 #
 # build.sh is run as `sh build.sh native|module <tree> <out>`: it builds the tree, the engine's code with or
 # without the edits, into the file <out>. A folder's fetch.sh, when it has one, gets what a build needs besides
@@ -35,12 +39,13 @@
 # are run in the folder's state, tmp/adapted/<folder>/, so a build finds there what fetch.sh left.
 #
 # A build sees WASI_SDK; CC_WASI and CXX_WASI, its compilers for the module; HELPER, the helper's folder;
-# HELPER_O, the C helper's object; WRAP, the link flag that makes a missed thread start fail; RUST_NIGHTLY, the
-# folder of the dated nightly Rust, and ZIG_0_17, the folder of the second Zig, which a build puts on PATH where it
-# needs one; JOBS; and SOURCE_DATE_EPOCH, the pinned commit's committer date, so a compiler's __DATE__ and __TIME__
-# are the same in every build. A module with threads (uci-over-wasi's docs/uci-over-wasi.md § Threads) uses
-# CC_WASI_THREADS, CXX_WASI_THREADS, HELPER_O_THREADS and THREADS_LINK, its link flags but the memory's maximum, and
-# no WRAP.
+# HELPER_O, the C helper's object; WRAP, the link flag that makes a missed thread start fail; STACK_8M, the opt-in
+# 8 MiB stack link flag; SIMDE_SH, tools/simde.sh for SIMDe headers and shims; STAMP_WASI, tools/stamp.sh for
+# stamping uci_over_wasi custom sections; RUST_NIGHTLY, the folder of the dated nightly Rust, and ZIG_0_17, the
+# folder of the second Zig, which a build puts on PATH where it needs one; JOBS; and SOURCE_DATE_EPOCH, the pinned
+# commit's committer date, so a compiler's __DATE__ and __TIME__ are the same in every build. A module with threads
+# (uci-over-wasi's docs/uci-over-wasi.md § Threads) uses CC_WASI_THREADS, CXX_WASI_THREADS, HELPER_O_THREADS and
+# THREADS_LINK, its link flags but the memory's maximum, and no WRAP.
 # The toolchains come from tools/toolchains.sh unless WASI_SDK is already set. State is in tmp/adapted/.
 # The compilers record the checkout's path as /uci-over-wasi: CC_WASI and CXX_WASI through -ffile-prefix-map, rustc
 # through RUSTC_WRAPPER (tools/rustc-remap.sh), Go through GOFLAGS=-trimpath, so a module is the same file in any
@@ -59,6 +64,8 @@ export CXX_WASI_THREADS="$WASI_SDK/bin/clang++ --target=wasm32-wasip1-threads -p
 export UOW_ROOT=$here RUSTC_WRAPPER=$here/tools/rustc-remap.sh GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath"
 export THREADS_LINK="-Wl,--import-memory,--export-memory,--shared-memory"
 export HELPER=$here/helper WRAP=-Wl,--wrap=pthread_create JOBS=${JOBS:-1}
+export SIMDE_SH=$here/tools/simde.sh STAMP_WASI=$here/tools/stamp.sh STACK_8M=-Wl,-z,stack-size=8388608
+
 helper_o() {
   mkdir -p "$1"
   $CC_WASI -O2 -Wall -Wextra -c "$HELPER/uci_wasi.c" -o "$1/uci_wasi.o"
@@ -66,11 +73,79 @@ helper_o() {
   export HELPER_O=$1/uci_wasi.o HELPER_O_THREADS=$1/uci_wasi-threads.o
 }
 
+check_no_checkout_path() {
+  bun -e '
+    const [file, root] = process.argv.slice(-2);
+    const bytes = Buffer.from(await Bun.file(file).arrayBuffer());
+    if (bytes.includes(Buffer.from(root))) {
+      console.error(`${file} contains the checkout path ${root}`);
+      process.exit(1);
+    }
+  ' "$1" "$here"
+}
+
+check_native_bench() {
+  bun -e '
+    import { spawn } from "node:child_process";
+    import { writeFileSync } from "node:fs";
+    import { join } from "node:path";
+
+    const [checkMod, outDir, bin, expected, rawArgs] = process.argv.slice(-5);
+    const { benchPrintsNodes } = await import(checkMod);
+    const args = rawArgs.trim().split(/\s+/).filter(Boolean);
+    const LIMIT_MS = 30 * 60 * 1000;
+
+    async function runOnce(open: boolean): Promise<void> {
+      const mode = open ? "open" : "at its end";
+      const outFile = join(outDir, open ? "native-bench-open.txt" : "native-bench-eof.txt");
+      const { code, signal, output } = await new Promise<{
+        code: number | null;
+        signal: NodeJS.Signals | null;
+        output: string;
+      }>((resolve, reject) => {
+        const child = spawn(bin, args, { cwd: outDir, stdio: ["pipe", "pipe", "pipe"] });
+        let output = "";
+        const decOut = new TextDecoder();
+        const decErr = new TextDecoder();
+        const timer = setTimeout(() => {
+          child.kill("SIGKILL");
+          reject(new Error(`native bench timed out after ${LIMIT_MS} ms with stdin ${mode}`));
+        }, LIMIT_MS);
+        child.stdout.on("data", (chunk: Buffer) => { output += decOut.decode(chunk, { stream: true }); });
+        child.stderr.on("data", (chunk: Buffer) => { output += decErr.decode(chunk, { stream: true }); });
+        child.stdin.on("error", () => {});
+        child.on("error", (err) => { clearTimeout(timer); reject(err); });
+        child.on("close", (code, signal) => {
+          clearTimeout(timer);
+          output += decOut.decode() + decErr.decode();
+          resolve({ code, signal, output });
+        });
+        if (!open) child.stdin.end();
+      });
+      writeFileSync(outFile, output);
+      const tail = output.trim().split("\n").slice(-5).join("\n");
+      if (code !== 0) {
+        if (tail) console.error(tail);
+        console.error(`native bench ${signal ? `died of ${signal}` : `exited with ${code}`} with stdin ${mode}`);
+        process.exit(1);
+      }
+      if (!benchPrintsNodes(output, expected)) {
+        if (tail) console.error(tail);
+        console.error(`native bench prints no ${expected} beside the word nodes with stdin ${mode}`);
+        process.exit(1);
+      }
+    }
+
+    await runOnce(false);
+    await runOnce(true);
+  ' "$here/host/wasi/check.ts" "$work/out" "$work/out/native" "$1" "$bench_args"
+}
+
 folder=${2:-}
 [ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
-dir=. bench_args=bench compare='' nodes='' go='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes=''
+dir=. bench_args=bench bench_nodes='' compare='' nodes='' go='' options='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes=''
 . "$folder/pin"
 
 case "$cmd" in
@@ -106,17 +181,48 @@ case "$cmd" in
     [ ! -f "$folder/fetch.sh" ] || (cd "$work" && sh "$folder/fetch.sh" "$work/repo/$dir")
     ;;
   check)
+    [ -n "$module" ] || { echo "$folder/pin: module is not set" >&2; exit 2; }
+    [ -z "$gate" ] || [ -f "$folder/$gate" ] || { echo "$folder/pin: gate $gate does not exist" >&2; exit 2; }
+    case "$compare" in
+      bench)
+        [ -n "$nodes" ] || { echo "$folder/pin: compare=bench needs nodes" >&2; exit 2; }
+        [ -z "$bench_nodes" ] || { echo "$folder/pin: bench_nodes is for compare=positions" >&2; exit 2; }
+        ;;
+      positions)
+        [ -n "$go" ] || { echo "$folder/pin: compare=positions needs go" >&2; exit 2; }
+        [ -z "$options" ] || [ "$native" != xboard ] || { echo "$folder/pin: options cannot be used with native=xboard" >&2; exit 2; }
+        ;;
+      *)
+        echo "$folder/pin: compare is bench or positions" >&2; exit 2
+        ;;
+    esac
+    if [ -n "$options" ]; then
+      opt_list=$(printf '%s\n' "$options" | tr ';' '\n')
+      old_ifs=$IFS
+      IFS='
+'
+      set -f
+      for opt in $opt_list; do
+        opt=$(printf '%s' "$opt" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        [ -n "$opt" ] || continue
+        case "$opt" in
+          =*) echo "$folder/pin: option $opt has no name" >&2; exit 2 ;;
+          *=*) ;;
+          *) echo "$folder/pin: option $opt must be Name=Value" >&2; exit 2 ;;
+        esac
+      done
+      set +f
+      IFS=$old_ifs
+    fi
     [ -d "$work/repo" ] || { echo "run: tools/adapted.sh fetch $2" >&2; exit 2; }
+    bun "$here/tools/meta.ts" "$folder" --check
     SOURCE_DATE_EPOCH=$(git -C "$work/repo" log -1 --format=%ct)
     export SOURCE_DATE_EPOCH
-    [ -z "$gate" ] || [ "$compare" = positions ] || { echo "$folder/pin: gate needs compare=positions" >&2; exit 2; }
-    [ -n "$module" ] || { echo "$folder/pin: module is not set" >&2; exit 2; }
-    [ "$compare" != bench ] || [ -n "$nodes" ] || { echo "$folder/pin: compare=bench needs nodes" >&2; exit 2; }
-    [ "$compare" != positions ] || [ -n "$go" ] || { echo "$folder/pin: compare=positions needs go" >&2; exit 2; }
-    rm -rf "$work/native" "$work/edited" "$work/gated" "$work/out" && mkdir -p "$work/out"
+    rm -rf "$work/native" "$work/edited" "$work/edited-native" "$work/gated" "$work/out" && mkdir -p "$work/out"
     cp -r "$work/repo/$dir" "$work/native"
     cp -r "$work/repo/$dir" "$work/edited"
     patch -s -p1 -d "$work/edited" < "$folder/edits.patch"
+    cp -r "$work/edited" "$work/edited-native"
     compared=$work/out/$module with=
     if [ -n "$gate" ]; then
       compared=$work/out/gated.wasm with=", both builds with $gate"
@@ -127,38 +233,69 @@ case "$cmd" in
     helper_o "$work/out"
     (cd "$work" && sh "$folder/build.sh" native "$work/native" "$work/out/native") > "$work/out/native.log" 2>&1 \
       || { tail -20 "$work/out/native.log" >&2; echo "the native build failed" >&2; exit 1; }
+    (cd "$work" && sh "$folder/build.sh" native "$work/edited-native" "$work/out/edited-native") > "$work/out/edited-native.log" 2>&1 \
+      || { tail -20 "$work/out/edited-native.log" >&2; echo "the native build of the edited tree failed" >&2; exit 1; }
     (cd "$work" && sh "$folder/build.sh" module "$work/edited" "$work/out/$module") > "$work/out/module.log" 2>&1 \
       || { tail -20 "$work/out/module.log" >&2; echo "the module's build failed" >&2; exit 1; }
+    check_no_checkout_path "$work/out/$module"
     if [ -n "$gate" ]; then
       (cd "$work" && sh "$folder/build.sh" module "$work/gated" "$compared") > "$work/out/gated.log" 2>&1 \
         || { tail -20 "$work/out/gated.log" >&2; echo "the build of the module with $gate failed" >&2; exit 1; }
     fi
     case "$compare" in
       bench)
-        # $bench_args is split into words on purpose
-        "$work/out/native" $bench_args < /dev/null > "$work/out/native-bench.txt" 2>&1 || true
-        # the count beside the word nodes, by the rule the checker matches the module's with (benchPrintsNodes)
-        bun -e "import { benchPrintsNodes } from '$here/host/wasi/check.ts';
-          const [file, n] = process.argv.slice(-2);
-          process.exit(benchPrintsNodes(await Bun.file(file).text(), n) ? 0 : 1);" "$work/out/native-bench.txt" "$nodes" \
-          || { tail -5 "$work/out/native-bench.txt" >&2; echo "the native build's bench prints no $nodes beside the word nodes" >&2; exit 1; }
-        echo "pass  native bench: $nodes nodes"
-        exec bun "$here/tools/wasi-check.ts" "$work/out/$module" --bench "$nodes" --bench-args "$bench_args"
+        check_native_bench "$nodes"
+        echo "pass  native bench$with: $nodes nodes"
+        if [ -n "$gate" ]; then
+          bun "$here/tools/wasi-check.ts" "$compared" --only bench --bench "$nodes" --bench-args "$bench_args"
+          exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+        else
+          exec bun "$here/tools/wasi-check.ts" "$work/out/$module" --bench "$nodes" --bench-args "$bench_args"
+        fi
         ;;
       positions)
         if [ "$native" = xboard ]; then
-          bun "$here/tools/positions.ts" --xboard "$xboard_depth" ${xboard_nodes:+--nodes "$xboard_nodes"} \
-            "$folder/positions.txt" "$go" "$work/out/native" > "$work/out/native-positions.txt"
+          (cd "$work/out" && bun "$here/tools/positions.ts" --xboard "$xboard_depth" ${xboard_nodes:+--nodes "$xboard_nodes"} \
+            "$folder/positions.txt" "$go" "$work/out/native") > "$work/out/native-positions.txt"
+          (cd "$work/out" && bun "$here/tools/positions.ts" \
+            "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared") > "$work/out/module-positions.txt"
         else
-          bun "$here/tools/positions.ts" "$folder/positions.txt" "$go" "$work/out/native" > "$work/out/native-positions.txt"
+          set --
+          if [ -n "$options" ]; then
+            opt_list=$(printf '%s\n' "$options" | tr ';' '\n')
+            old_ifs=$IFS
+            IFS='
+'
+            set -f
+            for opt in $opt_list; do
+              opt=$(printf '%s' "$opt" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+              [ -n "$opt" ] || continue
+              set -- "$@" --option "$opt"
+            done
+            set +f
+            IFS=$old_ifs
+          fi
+          (cd "$work/out" && bun "$here/tools/positions.ts" "$@" \
+            "$folder/positions.txt" "$go" "$work/out/native") > "$work/out/native-positions.txt"
+          (cd "$work/out" && bun "$here/tools/positions.ts" "$@" \
+            "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared") > "$work/out/module-positions.txt"
         fi
-        bun "$here/tools/positions.ts" "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared" > "$work/out/module-positions.txt"
         [ "$(sha256sum < "$work/out/native-positions.txt")" = "$(sha256sum < "$work/out/module-positions.txt")" ] \
           || { echo "the module's moves and node counts differ from the native build's$with: $work/out/*-positions.txt" >&2; exit 1; }
         echo "pass  positions$with: $(tail -1 "$work/out/module-positions.txt")"
-        exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+        if [ -n "$bench_nodes" ]; then
+          check_native_bench "$bench_nodes"
+          echo "pass  native bench$with: $bench_nodes nodes"
+          if [ -n "$gate" ]; then
+            bun "$here/tools/wasi-check.ts" "$compared" --only bench --bench "$bench_nodes" --bench-args "$bench_args"
+            exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+          else
+            exec bun "$here/tools/wasi-check.ts" "$work/out/$module" --bench "$bench_nodes" --bench-args "$bench_args"
+          fi
+        else
+          exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+        fi
         ;;
-      *) echo "$folder/pin: compare is bench or positions" >&2; exit 2 ;;
     esac
     ;;
   *) sed -n '2,5p' "$0" >&2; exit 2 ;;
