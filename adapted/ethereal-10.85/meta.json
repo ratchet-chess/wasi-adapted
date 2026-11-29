@@ -10,7 +10,7 @@
   ],
   "originalLanguage": "C",
   "cpwPage": "Ethereal",
-  "blurb": "Ethereal 10.85 is an August 2018 development build of Andrew Grant's GPL-licensed C UCI chess engine, first released in 2016, the version that won the Second and the First Division of TCEC Season 13, after 10.81 had won its Third. It pairs magic bitboards, aspiration-window PVS, razoring, reverse futility, null-move and ProbCut pruning, internal iterative deepening, late-move, futility, counter-move, follow-up and SEE pruning, singular and check extensions and table-driven late-move reductions with killer, counter-move and continuation histories, and a hand-crafted tapered evaluation with a pawn-king hash table. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "blurb": "Ethereal 10.85 is the August 2018 development version 10.85 (no release tag) of Andrew Grant's GPL-licensed C UCI chess engine, first released in 2016, the version that won the Second and the First Division of TCEC Season 13, after 10.81 had won its Third. It pairs magic bitboards, aspiration-window PVS, razoring, reverse futility, null-move and ProbCut pruning, internal iterative deepening, late-move, futility, counter-move, follow-up and SEE pruning, singular and check extensions and table-driven late-move reductions with killer, counter-move and continuation histories, and a hand-crafted tapered evaluation with a pawn-king hash table. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
   "results": [
     {
       "where": "TCEC Season 13 Second Division",
