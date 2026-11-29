@@ -1,0 +1,11 @@
+# Fruit 2.1, by Fabien Letouzey. Its readme.txt puts it under the GNU General Public License, version 2 or any later
+# version, and copying.txt is that license's text; the source files hold no license header.
+# The author kept no public repo, and the release's site is gone. This is a public mirror of the release: each of
+# its files is byte for byte the member of the same name in fruit_21.zip, as WBEC Ridderkerk served it.
+url=https://github.com/rwbc/Fruit-2.1
+commit=ec745a7694e30284d9ebb5582fcd5cc3edc12012
+license=GPL-2.0-or-later
+module=fruit.wasm
+# It has no bench, so the builds are compared over a position file.
+compare=positions
+go="depth 10"

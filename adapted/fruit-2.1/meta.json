@@ -1,0 +1,116 @@
+{
+  "name": "Fruit",
+  "version": "2.1",
+  "historical": true,
+  "eval": "hce",
+  "date": "2005-06-17",
+  "year": 2005,
+  "originalAuthors": [
+    "Fabien Letouzey"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "Built from a public mirror of the Fruit 2.1 release (github.com/rwbc/Fruit-2.1), whose every file is byte for byte the member of the same name in fruit_21.zip, because the author kept no public repo and the release's site is gone. Its readme.txt puts it under the GNU General Public License, version 2 or any later version.",
+  "cpwPage": "Fruit",
+  "blurb": "Fruit 2.1 \"Peach\" is the June 2005 release of Fabien Letouzey's UCI chess engine in C++, a quick release of the program that shared second place at Massy 2005, and the last Fruit under the GPL. Toga and many later engines grew from its source. It plays on a 16x16 board with vector attacks and piece lists, and searches by PVS with an eval-gated null move verified in endgames, history-based reductions of late quiet moves, internal iterative deepening at PV nodes, and check, single-reply, recapture and pawn-push extensions, with a quiescence search that tries quiet checks at its first ply. Its evaluation is tapered between an opening and an endgame score, with pawn and material hash tables and draw recognizers. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [
+    {
+      "where": "Massy 2005, 7th French Programmers Tournament (Fruit Massy, which 2.1 releases)",
+      "result": "shared 2nd (7/9; 3rd on tiebreak)",
+      "date": "2005-06",
+      "kind": "tournament"
+    },
+    {
+      "where": "WCCC 2005, Reykjavík (a later, closed build)",
+      "result": "2nd, behind Zappa",
+      "date": "2005-08",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its select poll every 10,000 nodes and its line reads go through the helper. The search's stop is a longjmp, which the module builds on WebAssembly exception handling. A bare go, which Fruit ignores, is read as a go with no limit; an infinite or ponder search that finished prints its bestmove at the end of input. No opening book file; Hash keeps its 1024 MB maximum. Over ratchet-historical's reference for Fruit 2.1, 192 positions searched to depth 8 by the unpatched release built natively, the module gives the same nodes, score and principal variation at every depth, and the same best move, in every position.",
+  "features": [
+    {
+      "key": "Vector_Attacks",
+      "label": "16x16 Board & Vector Attacks",
+      "group": "Board",
+      "implementation": "A 16x16 mailbox with a four-square margin, piece lists by piece order, and attack tests from a delta table."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "PVS with PV, cut and all nodes, fail-soft, and a full root window at every depth."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move & Verification",
+      "group": "Search",
+      "implementation": "Null move with R = 3 where the static eval reaches beta, verified by a reduced search in endgames."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "History Reductions",
+      "group": "Search",
+      "implementation": "\"History pruning\": a late quiet move with a low history success rate is searched one ply shallower, and again at full depth if it fails high."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A search two plies shallower at PV nodes with no table move."
+    },
+    {
+      "key": "Extensions",
+      "label": "Extensions",
+      "group": "Search",
+      "implementation": "One ply for a check and a single reply, and at PV nodes for a winning recapture and a pawn to the seventh."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence & Quiet Checks",
+      "group": "Search",
+      "implementation": "Captures and promotions filtered by SEE, with quiet checks at the first quiescence ply."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "Mate-distance bounds in the main search and in quiescence."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "The table move, good captures by MVV/LVA, two killers, quiet moves by history, then bad captures."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "SEE splits good from bad captures and gates the PV extensions and quiescence checks."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Four-entry clusters holding separate lower and upper bounds, each with its own depth."
+    },
+    {
+      "key": "Material_Hash_Table",
+      "label": "Pawn & Material Hash",
+      "group": "Tables",
+      "implementation": "Pawn structure and material balance hashed, the material entry with its phase, draw multipliers and recognizer."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Opening and endgame scores blended by a phase from the material, for material, piece-square tables, mobility, pawns and king safety."
+    },
+    {
+      "key": "Interior_Node_Recognizer",
+      "label": "Draw Recognizers",
+      "group": "Evaluation",
+      "implementation": "Draws such as KK, KPK and the wrong rook-pawn bishop recognized from the material table, and drawish material scaled down."
+    }
+  ]
+}
