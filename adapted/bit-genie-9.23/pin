@@ -1,0 +1,10 @@
+# Bit-Genie 9.23, by Aryan Parekh. Its files state the GPL, version 3 or any later version. Its net is
+# src/defaultnet.nn, in its own tree. The repo tags v9 only: the commit is "Fix node reporting in SMP", the one commit
+# whose version string is 9.23, the version of TCEC Season 22.
+url=https://github.com/Aryan1508/Bit-Genie
+commit=95c5cc19f721ba1c6a467b77a79c974b37e5a96d
+dir=src
+license=GPL-3.0-or-later
+module=bit-genie.wasm
+compare=bench
+nodes=1877660

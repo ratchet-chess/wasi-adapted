@@ -1,0 +1,186 @@
+diff --git a/network.cpp b/network.cpp
+index 0699758..88b6a1b 100644
+--- a/network.cpp
++++ b/network.cpp
+@@ -16,13 +16,23 @@
+   along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ #include "network.h"
++#ifndef __wasi__
+ #include "incbin/incbin.h"
++#endif
+ 
+ #include <math.h>
+ #include <vector>
+ #include <cstring>
+ 
++#ifdef __wasi__
++// UCI over WASI: incbin's assembler block has no WebAssembly form, so the net is embedded with #embed, aligned for
++// the float reads of init
++alignas(64) static const unsigned char gNetworkData[] = {
++#embed EVALFILE
++};
++#else
+ INCBIN(Network, EVALFILE);
++#endif
+ constexpr int16_t Q_PRECISION = 64;
+ 
+ int16_t quantize(float x) {
+diff --git a/search.cpp b/search.cpp
+index 4170cde..9e161c1 100644
+--- a/search.cpp
++++ b/search.cpp
+@@ -25,6 +25,9 @@
+ #include <numeric>
+ #include <sstream>
+ #include <algorithm>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ namespace {
+ // Static-exchange-evaluation pruning
+@@ -353,6 +356,12 @@ SearchResult search_position(SearchInfo &search, bool log, std::vector<uint64_t*
+             print_info_string({ score, best_move }, search, depth, node_counters);
+     }
+ conc:
++#ifdef __wasi__
++    // UCI over WASI: a finished search that only a stop ends waits in the helper for its stop
++    while (log && !search.limits.time_set && search.limits.max_depth >= 64 && !SEARCH_ABORT)
++        if (uci_wait() & UCI_STOP)
++            SEARCH_ABORT = true;
++#endif
+     if (log)
+         std::cout << "bestmove " << best_move << std::endl;
+ 
+diff --git a/search_threads.h b/search_threads.h
+index 7c5075c..7374d83 100644
+--- a/search_threads.h
++++ b/search_threads.h
+@@ -50,10 +50,15 @@ public:
+             thread_data = info;
+         }
+ 
++#ifdef __wasi__
++        // UCI over WASI: the main search runs on the UCI thread, and polls the helper for its input
++        search_position(search_data[0], true, node_counters);
++#else
+         for (size_t i = 0; i < threads.size(); i++) {
+             auto is_main_thread = i == 0;
+             threads[i]          = std::thread(&search_position, std::ref(search_data[i]), is_main_thread, node_counters);
+         }
++#endif
+     }
+ 
+     void stop() {
+diff --git a/searchlimits.cpp b/searchlimits.cpp
+index 7bfb091..36c5082 100644
+--- a/searchlimits.cpp
++++ b/searchlimits.cpp
+@@ -17,8 +17,18 @@
+ */
+ #include "searchlimits.h"
+ #include "search.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ void SearchLimits::update() {
++#ifdef __wasi__
++    // UCI over WASI: the search runs on the UCI thread, so it hears its input here, every 2048 nodes, through the
++    // helper, which answers isready itself. A stop sets SEARCH_ABORT, as the UCI loop's did. With no clock,
++    // movetime or depth, only a stop ends the search.
++    if (uci_poll(!time_set && max_depth >= 64) & UCI_STOP)
++        SEARCH_ABORT = true;
++#endif
+     stopped = SEARCH_ABORT || (time_set && stopwatch.elapsed_time().count() >= movetime);
+ }
+ 
+diff --git a/tt.cpp b/tt.cpp
+index b4d5e12..035b89f 100644
+--- a/tt.cpp
++++ b/tt.cpp
+@@ -28,6 +28,11 @@ TTable::TTable() {
+ }
+ 
+ void TTable::resize(size_t mb) {
++#ifdef __wasi__
++    // UCI over WASI: a module's memory never shrinks, so the old table is freed before a larger one is allocated
++    if (mb_to_b(mb) / sizeof(TEntry) > entries.capacity())
++        std::vector<TEntry>().swap(entries);
++#endif
+     entries.resize(mb_to_b(mb) / sizeof(TEntry), TEntry());
+ }
+ 
+diff --git a/uci.cpp b/uci.cpp
+index 6ea6f30..e115f33 100644
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -35,8 +35,14 @@ void uci_ok() {
+     std::cout << "id name Bit-Genie " << BG_VERSION << '\n';
+     std::cout << "id author Aryan Parekh" << '\n';
+     std::cout << "id network " << std::hex << Network::get_hash() << std::dec << '\n';
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++    std::cout << "option name Hash type spin default 8 min 2 max 1024" << '\n';
++    std::cout << "option name Threads type spin default 1 min 1 max 1" << '\n';
++#else
+     std::cout << "option name Hash type spin default 8 min 2 max 262144" << '\n';
+     std::cout << "option name Threads type spin default 1 min 1 max 1024" << '\n';
++#endif
+     std::cout << "option name Clear Hash type button" << '\n';
+     std::cout << "option name OwnBook type check default false" << '\n';
+     std::cout << "option name BookPath type string" << '\n';
+@@ -53,7 +59,11 @@ void uci_setoption(UciParser const &parser) {
+     if (name == "hash") {
+         if (!string_is_number(value))
+             return;
++#ifdef __wasi__
++        TT.resize(std::min(std::stoi(value), 1024)); // UCI over WASI: the Hash option's maximum
++#else
+         TT.resize(std::stoi(value));
++#endif
+     }
+ 
+     else if (name == "clear hash")
+@@ -66,7 +76,11 @@ void uci_setoption(UciParser const &parser) {
+         PolyGlot::book.open(value);
+ 
+     else if (name == "threads")
++#ifdef __wasi__
++        THREADS.set_threads(1); // UCI over WASI: a module starts no thread
++#else
+         THREADS.set_threads(std::stoull(value));
++#endif
+ }
+ 
+ void uci_go(UciParser const &parser, Position const &position) {
+diff --git a/uciparse.cpp b/uciparse.cpp
+index a2d02b0..27b48b0 100644
+--- a/uciparse.cpp
++++ b/uciparse.cpp
+@@ -18,11 +18,24 @@
+ #include "uciparse.h"
+ #include "stringparse.h"
+ #include <utility>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ bool UciParser::take_input() {
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end
++    const char *line = uci_getline();
++    if (line == nullptr)
++        return false;
++    command = line;
++    trim(command);
++    return true;
++#else
+     auto &val = std::getline(std::cin, command);
+     trim(command);
+     return bool(val);
++#endif
+ }
+ 
+ int UciParser::parse_perft() const {

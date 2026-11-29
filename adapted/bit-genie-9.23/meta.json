@@ -1,0 +1,109 @@
+{
+  "name": "Bit-Genie",
+  "version": "9.23",
+  "historical": true,
+  "eval": "nnue",
+  "date": "2022-01-24",
+  "year": 2022,
+  "originalAuthors": [
+    "Aryan Parekh"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Bit-Genie",
+  "blurb": "Bit-Genie 9.23 is the January 2022 development version of Aryan Parekh's GPL-licensed C++17 UCI chess engine, first released in 2021, that took second place in the TCEC Season 22 qualification league and third in its League 4. It pairs Pradu Kannan's magic bitboards and aspiration-window PVS with reverse futility pruning, razoring, null-move pruning, a reduction where the hash table has no entry, late-move and SEE pruning, check extensions and table-driven late-move reductions, with killer, butterfly, capture and counter-move histories, and the 768-512-1 network committed in its repo, quantized to integers when the engine starts and updated incrementally. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 22 Qualification League (Bit-Genie 9.23)",
+      "result": "2nd (19/26; promoted to League 4)",
+      "date": "2022-02",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 22 League 4 (Bit-Genie 9.23)",
+      "result": "3rd (13½/22; promoted to League 3)",
+      "date": "2022-02",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 22 League 3 (Bit-Genie 9.23)",
+      "result": "8th (9½/22)",
+      "date": "2022-02",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its search threads, and Threads fixed to 1. The net is compiled in with #embed in place of incbin; its layers are integers, so the module computes the native build's evaluations. Node counts equal the native build's full bench. Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Pradu Kannan's magic move generator for sliding attacks."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows from depth 6 that widen by half on a fail."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns, less when improving."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "At depth 1, a static eval far below alpha drops into the quiescence search."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "From depth 4 outside pawn endings, with a depth- and eval-scaled reduction."
+    },
+    {
+      "key": "Internal_Iterative_Reductions",
+      "label": "Internal Iterative Reductions",
+      "group": "Search",
+      "implementation": "A node the transposition table does not hold is searched one ply shallower from depth 4."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late Move Pruning",
+      "group": "Search",
+      "implementation": "A depth table, by whether the eval is improving, ends the move loop after enough moves."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE Pruning",
+      "group": "Search",
+      "implementation": "Below depth 5, captures losing material by a depth table's SEE margin are skipped."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A logarithmic table, less in PV nodes and for killers, adjusted by history."
+    },
+    {
+      "key": "History_Heuristic#Capture_History",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Two killers and butterfly, capture and counter-move histories; captures also by SEE."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "One entry per slot with bound, depth and static eval."
+    },
+    {
+      "key": "NNUE",
+      "label": "Neural Network",
+      "group": "Evaluation",
+      "implementation": "768 piece-square inputs, 512 hidden neurons and one output, updated incrementally on each move."
+    }
+  ]
+}
