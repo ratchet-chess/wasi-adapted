@@ -1,0 +1,9 @@
+# Ethereal 11.88, by Andrew Grant and Laldon. Its files state the GPL, version 3 or any later version. The commit
+# that sets VERSION_ID "11.88", the development build that won the First Division of TCEC Season 17; its nearest
+# releases are V11.75 and V12.00.
+url=https://github.com/AndyGrant/Ethereal
+commit=93ac6d3b3184feffc242c8a38aef428a858e08d3
+license=GPL-3.0-or-later
+module=ethereal.wasm
+compare=bench
+nodes=8846177
