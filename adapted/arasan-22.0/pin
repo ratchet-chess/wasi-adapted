@@ -1,0 +1,12 @@
+# Arasan 22.0, by Jon Dart. doc/license.txt states the MIT License for its src, book, doc, prj and tests.
+url=https://github.com/jdart1/arasan-chess
+commit=d2083f11c786412957fa13825c1dce5935ed0053
+dir=src
+license=MIT
+module=arasan.wasm
+# It has no bench.
+compare=positions
+go="depth 13"
+# The root's move sort is std::sort, which orders equal scores one way under libstdc++ and another under libc++.
+# The gate sorts them with std::stable_sort in both builds.
+gate=stable-sort.patch

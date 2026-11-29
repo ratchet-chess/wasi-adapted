@@ -1,0 +1,13 @@
+diff --git a/movegen.cpp b/movegen.cpp
+index 7857e7f..d6fd4d8 100644
+--- a/movegen.cpp
++++ b/movegen.cpp
+@@ -147,7 +147,7 @@ void RootMoveGenerator::reorderByScore() {
+    for (auto it : moveList) {
+       ClearUsed(it.move);
+    }
+-   std::sort(moveList.begin(),moveList.end(),
++   std::stable_sort(moveList.begin(),moveList.end(),
+              [](const RootMove &a, const RootMove &b)
+              {
+                 return a.score > b.score;

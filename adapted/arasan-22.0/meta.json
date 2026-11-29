@@ -1,0 +1,129 @@
+{
+  "name": "Arasan",
+  "version": "22.0",
+  "historical": true,
+  "eval": "hce",
+  "date": "2019-12-09",
+  "year": 2019,
+  "originalAuthors": [
+    "Jon Dart"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "The tree has no license file at its root. Its doc/license.txt states the MIT License for its src, book, doc, prj and tests directories.",
+  "upstreamTag": "v22.0.0",
+  "cpwPage": "Arasan",
+  "blurb": "Arasan 22.0 is the December 2019 release of Jon Dart's MIT-licensed C++ chess engine, developed since 1994, and the last major version before Arasan took a neural network. Its version was set to 22.0 two days before the 2019 ACCA World Computer Rapid Chess Championship, where Arasan placed third, and the release was tagged the day after. It pairs magic bitboards and lazy SMP with PVS in fractional plies, aspiration windows, static null-move pruning, razoring, null-move pruning, ProbCut, futility, late-move, history and SEE pruning, late-move reductions and singular extensions, with killer, refutation, history and counter-move-history ordering, and a hand-crafted evaluation of mobility, outposts, pawn structure, passed pawns and king safety, tuned by Texel's method. Adapted to UCI over WASI with its search's input on the poll helper in place of its input thread.",
+  "results": [
+    {
+      "where": "13th ACCA World Computer Rapid Chess Championship (ICC; Arasan 22.0 before its tag)",
+      "result": "3rd (8 points)",
+      "date": "2019-12",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 17 League 1 (Arasan 22.0_c5b58e5)",
+      "result": "10th",
+      "date": "2020-02",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 18 League 1 (Arasan 22.0_f928f5c)",
+      "result": "8th",
+      "date": "2020-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its periodic monitor and the wait after an analysis or ponder search read through the helper in place of its input thread; Threads is fixed to 1. Built with the Syzygy prober that the repo's submodule names; a module opens no tablebase file. The module takes the engine's 32-bit bitboard paths, the native build its 64-bit ones; both builds' moves and node counts are equal over a position file, compared with a stable sort of equal root scores in both, since libstdc++ and libc++ order them differently. No opening book file; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, or PEXT tables in its BMI2 build."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS in quarter-ply depths, with aspiration windows that widen in steps."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null Move Pruning",
+      "group": "Search",
+      "implementation": "At low depths, an eval a depth-scaled margin above beta returns at once."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Razoring at the last plies, as in Glaurung and Toga."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning, with a verification search from depth 6."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "A capture that beats a raised beta in a reduced search cuts the node."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Futility, Late Move & SEE Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves pruned near the leaves by futility, move count and counter-move history; losing moves by SEE."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Logarithmic reductions by depth and move number, less for killers and the refutation move, more when not improving."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Check Extensions",
+      "group": "Search",
+      "implementation": "Fractional check and passed-pawn extensions, and a singular extension of the hash move from depth 8."
+    },
+    {
+      "key": "Lazy_SMP",
+      "label": "Lazy SMP (native)",
+      "group": "Search",
+      "implementation": "Threads search one tree through a shared lockless table natively; the module searches on one."
+    },
+    {
+      "key": "History_Heuristic#CMHist",
+      "label": "Killers, Refutations & Histories",
+      "group": "Ordering",
+      "implementation": "The hash move, captures, killers and a refutation move, then quiet moves by history and counter-move history."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A lockless shared table, with pawn and king-pawn hash tables in each thread's evaluator."
+    },
+    {
+      "key": "Passed_Pawn",
+      "label": "Pawns & Passed Pawns",
+      "group": "Evaluation",
+      "implementation": "Backward, doubled and isolated pawns, connected and outside passers, blockade and the Tarrasch rule."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety & Mobility",
+      "group": "Evaluation",
+      "implementation": "King attacks and cover, mobility, trapped pieces, outposts and rooks on open files."
+    },
+    {
+      "key": "Texel's_Tuning_Method",
+      "label": "Texel's Tuning",
+      "group": "Evaluation",
+      "implementation": "Evaluation weights tuned by Texel's method with an ADAM optimizer."
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+diff --git a/arasanx.cpp b/arasanx.cpp
+index 0c27510..41bfc8a 100644
+--- a/arasanx.cpp
++++ b/arasanx.cpp
+@@ -243,7 +243,7 @@ int CDECL main(int argc, char **argv) {
+         LocalFree(errMsg);
+         exit(-1);
+     }
+-#else
++#elif !defined(__wasi__) // UCI over WASI: a module starts no thread; the UCI loop and the search read the helper
+     if (pthread_create(&pollingThreadHandle, NULL, inputPoll, p)) {
+         perror("input thread creation failed");
+         exit(-1);
+@@ -259,7 +259,7 @@ int CDECL main(int argc, char **argv) {
+     
+ #ifdef _WIN32
+     TerminateThread(pollingThreadHandle,0);
+-#else
++#elif !defined(__wasi__)
+     polling_terminated = true;
+     void *value_ptr;
+     pthread_join(pollingThreadHandle,&value_ptr);
+diff --git a/bookwrit.cpp b/bookwrit.cpp
+index a2ce69d..93181df 100644
+--- a/bookwrit.cpp
++++ b/bookwrit.cpp
+@@ -65,7 +65,11 @@ void BookWriter::add(const hash_t hashCode, uint8_t moveIndex, uint8_t weight,
+           idx->index[idx->next_free++] = book::IndexEntry(hashCode,static_cast<uint16_t>(dataPage),
+                                                           static_cast<uint16_t>(dataIndex));
+       } else {
++#ifdef __wasi__
++         std::abort(); // UCI over WASI: the module has no exceptions, and nothing catches this one
++#else
+          throw BookFullException();
++#endif
+       }
+    } else {
+       // at least one move exists in book with the current hash
+diff --git a/protocol.cpp b/protocol.cpp
+index 47d5a9d..862d0b5 100644
+--- a/protocol.cpp
++++ b/protocol.cpp
+@@ -36,6 +36,12 @@
+ #include <iterator>
+ #include <regex>
+ #include <unordered_set>
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether only a stop ends the search: go infinite, or a go with no clock, movetime or depth
++static bool uci_wasi_unbounded = false;
++#endif
+ 
+ const char * Protocol::UCI_DEBUG_PREFIX = "info ";
+ const char * Protocol::CECP_DEBUG_PREFIX = "# ";
+@@ -128,9 +134,25 @@ Protocol::~Protocol()
+ void Protocol::poll(bool &polling_terminated)
+ {
+     while(!polling_terminated) {
++#ifdef __wasi__
++        if (uciWaitState) {
++            // UCI over WASI: a go that waits for its stop or ponderhit waits in the helper, which answers isready,
++            // and the end of input ends the wait as a stop does
++            int heard = uci_wait();
++            if (heard & UCI_PONDERHIT) processCmdInWaitState("ponderhit");
++            else if (heard & UCI_STOP) processCmdInWaitState("stop");
++            continue;
++        }
++        // UCI over WASI: the helper gives each line, without its line end, and the line goes where the input thread
++        // sent it
++        const char *line = uci_getline();
++        if (line == NULL) break;
++        if (*line) dispatchCmd(line);
++#else
+         if (inputSem.wait()) {
+             break;
+         }
++#endif
+         while (!polling_terminated) {
+             Lock(input_lock);
+             string cmd;
+@@ -916,6 +938,14 @@ bool Protocol::processPendingInSearch(SearchController *controller, const string
+ }
+ 
+ int Protocol::monitor(SearchController *s, const Statistics &) {
++#ifdef __wasi__
++    // UCI over WASI: the search hears its input here, from the helper, in place of the input thread. A ponderhit and a
++    // stop join the pending lines, as the input thread queued them; a quit stops the search, as it did there, and
++    // the UCI loop reads it after. The helper answers isready, and queues every other line for the UCI loop.
++    int heard = uci_poll(uci_wasi_unbounded || s->pondering());
++    if (heard & UCI_PONDERHIT) add_pending("ponderhit");
++    if (heard & UCI_STOP) add_pending("stop");
++#endif
+     checkPendingInSearch(s);
+     return 0;
+ }
+@@ -1804,7 +1834,9 @@ bool Protocol::do_command(const string &cmd, Board &board) {
+         cout << "id author Jon Dart" << endl;
+         cout << "option name Hash type spin default " <<
+             options.search.hash_table_size/(1024L*1024L) << " min 4 max " <<
+-#ifdef _64BIT
++#ifdef __wasi__
++            "1024" << endl; // UCI over WASI: at most what a browser grants
++#elif defined(_64BIT)
+             "64000" << endl;
+ #else
+             "2000" << endl;
+@@ -1830,9 +1862,14 @@ bool Protocol::do_command(const string &cmd, Board &board) {
+             options.book.scoring << " min 0 max 100" << endl;
+         cout << "option name Favor high-weighted book moves type spin default " <<
+             options.book.weighting << " min 0 max 100" << endl;
++#ifdef __wasi__
++        // UCI over WASI: a module starts no thread
++        cout << "option name Threads type spin default 1 min 1 max 1" << endl;
++#else
+         cout << "option name Threads type spin default " <<
+             options.search.ncpus << " min 1 max " <<
+             Constants::MaxCPUs << endl;
++#endif
+         cout << "option name UCI_LimitStrength type check default false" << endl;
+         cout << "option name UCI_Elo type spin default " <<
+             1000+options.search.strength*16 << " min 1000 max 2600" << endl;
+@@ -1875,6 +1912,9 @@ bool Protocol::do_command(const string &cmd, Board &board) {
+                     cout << "info problem setting hash size to " << buf.str() << endl;
+                 }
+                 else {
++#ifdef __wasi__
++                    size = std::min(size, 1024); // UCI over WASI: the Hash option's maximum
++#endif
+                     options.search.hash_table_size = (size_t)size*1024L*1024L;
+                     if (old != options.search.hash_table_size) {
+                        searcher->resizeHash(options.search.hash_table_size);
+@@ -1942,6 +1982,9 @@ bool Protocol::do_command(const string &cmd, Board &board) {
+         else if (uciOptionCompare(name,"Threads")) {
+             int threads = options.search.ncpus;
+             if (Options::setOption<int>(value,threads) && threads >0 && threads <= Constants::MaxCPUs) {
++#ifdef __wasi__
++                threads = 1; // UCI over WASI: a module starts no thread
++#endif
+                 options.search.ncpus = threads;
+                 searcher->setThreadCount(options.search.ncpus);
+             }
+@@ -2302,6 +2345,16 @@ bool Protocol::do_command(const string &cmd, Board &board) {
+                 }
+             }
+         }
++#ifdef __wasi__
++        {
++            bool limited = false;
++            stringstream words(cmd_args);
++            for (string word; words >> word;) {
++                limited = limited || word == "wtime" || word == "btime" || word == "movetime" || word == "depth";
++            }
++            uci_wasi_unbounded = infinite || !limited;
++        }
++#endif
+         forceMode = false;
+         // Some GUIs such as Fritz send tablebase options after
+         // "isready" and so it is possible tablebases and book are
+diff --git a/stdendian.h b/stdendian.h
+index d602c9f..9e6dfd7 100644
+--- a/stdendian.h
++++ b/stdendian.h
+@@ -147,6 +147,14 @@
+ #define __BSWAP_DEFINED         1
+ #endif
+ 
++/* UCI over WASI: WebAssembly is little endian */
++#if defined(__wasi__)
++#define _LITTLE_ENDIAN          1234
++#define _BIG_ENDIAN             4321
++#define _BYTE_ORDER             _LITTLE_ENDIAN
++#define __ENDIAN_DEFINED        1
++#endif
++
+ /* Unknown */
+ #if !__ENDIAN_DEFINED
+ #error Could not determine CPU uint8_t order
