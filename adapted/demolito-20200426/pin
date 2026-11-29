@@ -1,0 +1,8 @@
+# Demolito 2020-04-26, by Lucas Braesch. Its files state the GPL, version 3 or any later version. Its official builds
+# take their version from the last commit's date: this is the last commit of 2020-04-26, the version of TCEC Season 18.
+url=https://github.com/lucasart/Demolito
+commit=d3691f908129a5451c37aa0623b4dba42279b6cc
+license=GPL-3.0-or-later
+module=demolito.wasm
+compare=bench
+nodes=12007444

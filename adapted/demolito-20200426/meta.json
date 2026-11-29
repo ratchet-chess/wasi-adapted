@@ -1,0 +1,109 @@
+{
+  "name": "Demolito",
+  "version": "2020-04-26",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-04-26",
+  "year": 2020,
+  "originalAuthors": [
+    "Lucas Braesch"
+  ],
+  "originalLanguage": "C",
+  "cpwPage": "Demolito",
+  "blurb": "Demolito 2020-04-26 is the April 2020 version of Lucas Braesch's GPL-licensed C UCI chess engine, first released in 2017 as the successor of his DiscoCheck, that won the TCEC Season 18 League 3 the next month. It pairs fancy magic bitboards and aspiration-window PVS with eval pruning, razoring, null-move pruning, SEE and late-move pruning, singular and check extensions and table-driven late-move reductions, with SEE-ordered captures and history, refutation and follow-up histories for quiet moves, and a hand-crafted tapered evaluation of mobility, king safety, threats and pawn structure with a per-thread pawn cache, tuned by its own framework. Adapted to UCI over WASI with its search on the poll helper in place of its search and timer threads.",
+  "results": [
+    {
+      "where": "TCEC Season 18 League 3 (Demolito 20200426)",
+      "result": "1st (12/18; promoted to League 2)",
+      "date": "2020-05",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 18 League 2 (Demolito 20200426)",
+      "result": "9th (7/18)",
+      "date": "2020-05",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 17 Qualification League (Demolito 20191229)",
+      "result": "2nd (20½/30; promoted to League 2)",
+      "date": "2020-01",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with one worker searching on the UCI thread, and the timer thread's input and time limits checked every 1024 search nodes, once depth 1 has given a move; Threads fixed to 1. Its setjmp and longjmp abort on WebAssembly exception handling, which the module declares. Node counts equal the native popcnt build's full bench. Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Fancy Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for sliding attacks, with an optional PEXT build natively."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows from depth 2 that widen by a factor of 1.876."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Eval Pruning",
+      "group": "Search",
+      "implementation": "A refined static eval above beta by a depth table's margin returns at depths up to 6."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides nodes far below alpha at depths up to 5."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A reduction of 3 plus a quarter of the depth, one more when the eval is far above beta."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "SEE & Late Move Pruning",
+      "group": "Search",
+      "implementation": "Near the leaves, moves losing material by SEE and late quiet moves are pruned."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Check Extensions",
+      "group": "Search",
+      "implementation": "The hash move is extended when a reduced search of the others fails low; checks that SEE does not lose, too."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A table by depth and move count, one more when the eval is not improving."
+    },
+    {
+      "key": "History_Heuristic#CMHist",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Quiet moves by butterfly, refutation and follow-up histories; captures by SEE."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A shared table with a date, prefetched before each move is searched."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Cache",
+      "group": "Tables",
+      "implementation": "A per-worker cache of pawn structure terms."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Mobility, king ring attacks and safe checks, hanging pieces, passed pawns and pawn structure, tapered by phase."
+    }
+  ]
+}

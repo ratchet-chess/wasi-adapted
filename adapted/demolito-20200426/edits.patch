@@ -1,0 +1,263 @@
+diff --git a/src/htable.c b/src/htable.c
+index 963db8e..3ff4c69 100644
+--- a/src/htable.c
++++ b/src/htable.c
+@@ -20,6 +20,9 @@
+ 
+ unsigned hashDate = 0;
+ HashEntry *HashTable = NULL;
++#ifdef __wasi__
++uint64_t HashCount;  // UCI over WASI: defined here, where htable.h declares it
++#endif
+ uint64_t HashCount = 0;
+ 
+ static int score_to_hash(int score, int ply)
+diff --git a/src/htable.h b/src/htable.h
+index 4b2836c..ba21085 100644
+--- a/src/htable.h
++++ b/src/htable.h
+@@ -27,4 +27,8 @@ int hash_permille();
+ 
+ extern unsigned hashDate;
+ extern HashEntry *HashTable;
++#ifdef __wasi__
++extern uint64_t HashCount;  // UCI over WASI: a wasm object has no common symbols, so htable.c defines it
++#else
+ uint64_t HashCount;
++#endif
+diff --git a/src/search.c b/src/search.c
+index 19ad355..288d321 100644
+--- a/src/search.c
++++ b/src/search.c
+@@ -21,6 +21,9 @@
+ #include "sort.h"
+ #include "uci.h"
+ #include "workers.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ Position rootPos;
+ ZobristStack rootStack;
+@@ -198,6 +201,45 @@ static int qsearch(Worker *worker, const Position *pos, int ply, int depth, int
+     return bestScore;
+ }
+ 
++#ifdef __wasi__
++// UCI over WASI: the search runs on the UCI thread, so it does what the timer thread and the UCI loop did, at a
++// node check: it hears its input through the helper, which answers isready itself, and checks its limits.
++static int64_t uciWasiStart;
++static int uciWasiMinTime, uciWasiMaxTime, uciWasiCountdown;
++
++static void uci_wasi_check()
++{
++    // As the timer thread did, once depth 1 has given a move
++    if (info_last_depth(&ui) == 0)
++        return;
++
++    const bool unbounded = lim.infinite || (lim.depth == MAX_DEPTH && !lim.nodes && !lim.movetime && !lim.time
++        && !lim.inc);
++    const int heard = uci_poll(unbounded);
++
++    if (heard & UCI_STOP) {
++        lim.infinite = false;
++        Stop = true;
++    }
++
++    if (heard & UCI_PONDERHIT)
++        lim.infinite = false;
++
++    if (!lim.infinite) {
++        if ((lim.movetime && system_msec() - uciWasiStart >= lim.movetime - uciTimeBuffer)
++                || (lim.nodes && workers_nodes() >= lim.nodes))
++            Stop = true;
++        else if (lim.time || lim.inc) {
++            const double x = 1 / (1 + exp(-info_variability(&ui)));
++            const int64_t t = x * uciWasiMaxTime + (1 - x) * uciWasiMinTime;
++
++            if (system_msec() - uciWasiStart >= t)
++                Stop = true;
++        }
++    }
++}
++#endif
++
+ static int search(Worker *worker, const Position *pos, int ply, int depth, int alpha, int beta,
+     move_t pv[], move_t singularMove)
+ {
+@@ -220,6 +262,12 @@ static int search(Worker *worker, const Position *pos, int ply, int depth, int a
+     int score;
+     Position nextPos;
+ 
++#ifdef __wasi__
++    if (--uciWasiCountdown <= 0) {
++        uciWasiCountdown = 1024;
++        uci_wasi_check();
++    }
++#endif
+     if (atomic_load_explicit(&Stop, memory_order_relaxed))
+         longjmp(worker->jbuf, 1);
+ 
+@@ -573,6 +621,26 @@ int64_t search_go()
+         maxTime = min(2.21 * remaining / movesToGo, lim.time - uciTimeBuffer);
+     }
+ 
++#ifdef __wasi__
++    // UCI over WASI: one worker searches on this thread, and its node check does the timer's work
++    (void)threads;
++    uciWasiStart = start;
++    uciWasiMinTime = minTime;
++    uciWasiMaxTime = maxTime;
++    uciWasiCountdown = 0;
++    iterate(&Workers[0]);
++
++    // A finished infinite or ponder search waits in the helper for its stop or ponderhit
++    while (lim.infinite && !Stop) {
++        const int heard = uci_wait();
++
++        if (heard & UCI_STOP)
++            Stop = true;
++
++        if (heard & (UCI_STOP | UCI_PONDERHIT))
++            lim.infinite = false;
++    }
++#else
+     for (int i = 0; i < WorkersCount; i++)
+         // Start searching thread
+         pthread_create(&threads[i], NULL, (void*(*)(void*))iterate, &Workers[i]);
+@@ -598,6 +666,7 @@ int64_t search_go()
+ 
+     for (int i = 0; i < WorkersCount; i++)
+         pthread_join(threads[i], NULL);
++#endif
+ 
+     info_print_bestmove(&ui);
+     info_destroy(&ui);
+diff --git a/src/tune.h b/src/tune.h
+index 40c368e..02c193b 100644
+--- a/src/tune.h
++++ b/src/tune.h
+@@ -1,6 +1,35 @@
+ #pragma once
+ #include "types.h"
+ 
++#ifdef __wasi__
++// UCI over WASI: a wasm object has no common symbols, so the header declares these and tune.c defines them
++extern int PieceValue[NB_PIECE];
++
++extern eval_t KnightPstSeed[4+8], RookPstSeed[4+8], QueenPstSeed[4+8];
++extern eval_t BishopPstSeed[8][4], KingPstSeed[8][4], PawnPstSeed[6][4];
++extern eval_t Mobility[5][15];
++
++extern int RookOpen[2];
++extern eval_t BishopPair;
++extern int Ahead;
++extern int Hanging[NB_PIECE];
++
++extern int RingAttack[6], RingDefense[6];
++extern int CheckAttack[4], CheckDefense[4];
++extern int XRay[4];
++extern int SafetyCurveParam[2];
++
++extern eval_t Isolated[2];
++extern eval_t Backward[2];
++extern eval_t Doubled;
++extern int Shield[4][6];
++extern eval_t Connected[6];
++extern int Distance[2];
++
++extern eval_t PasserBonus[6];
++extern int PasserAdjust[6];
++extern int FreePasser[4];
++#else
+ int PieceValue[NB_PIECE];
+ 
+ eval_t KnightPstSeed[4+8], RookPstSeed[4+8], QueenPstSeed[4+8];
+@@ -27,6 +56,7 @@ int Distance[2];
+ eval_t PasserBonus[6];
+ int PasserAdjust[6];
+ int FreePasser[4];
++#endif
+ 
+ void tune_declare();
+ void tune_parse(const char *fullName, int value);
+diff --git a/src/uci.c b/src/uci.c
+index 53420b2..3717a52 100644
+--- a/src/uci.c
++++ b/src/uci.c
+@@ -23,6 +23,9 @@
+ #include "search.h"
+ #include "tune.h"
+ #include "uci.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ #define uci_printf(...) printf(__VA_ARGS__), fflush(stdout)
+ #define uci_puts(str) puts(str), fflush(stdout)
+@@ -45,9 +48,16 @@ static void intro()
+ {
+     uci_puts("id name Demolito " VERSION "\nid author lucasart");
+     uci_printf("option name Contempt type spin default %d min -100 max 100\n", Contempt);
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++    uci_printf("option name Hash type spin default %" PRIu64 " min 1 max 1024\n", uciHash);
++    uci_puts("option name Ponder type check default false");
++    uci_printf("option name Threads type spin default %d min 1 max 1\n", WorkersCount);
++#else
+     uci_printf("option name Hash type spin default %" PRIu64 " min 1 max 1048576\n", uciHash);
+     uci_puts("option name Ponder type check default false");
+     uci_printf("option name Threads type spin default %d min 1 max 256\n", WorkersCount);
++#endif
+     uci_printf("option name Time Buffer type spin default %" PRId64 " min 0 max 1000\n", uciTimeBuffer);
+     uci_printf("option name UCI_Chess960 type check default %s\n", uciChess960 ? "true" : "false");
+ #ifdef TUNE
+@@ -73,10 +83,17 @@ static void setoption(char **linePos)
+         uciChess960 = !strcmp(token, "true");
+     else if (!strcmp(name, "Hash")) {
+         uciHash = atoi(token);
++#ifdef __wasi__
++        if (uciHash > 1024) uciHash = 1024;  // UCI over WASI: the Hash option's maximum
++#endif
+         uciHash = 1ULL << bb_msb(uciHash);  // must be a power of two
+         hash_prepare(uciHash);
+     } else if (!strcmp(name, "Threads"))
++#ifdef __wasi__
++        workers_prepare(1);  // UCI over WASI: a module starts no thread
++#else
+         workers_prepare(atoi(token));
++#endif
+     else if (!strcmp(name, "Contempt"))
+         Contempt = atoi(token);
+     else if (!strcmp(name, "TimeBuffer"))
+@@ -146,12 +163,16 @@ static void go(char **linePos)
+             lim.infinite = true;
+     }
+ 
++#ifdef __wasi__
++    search_go();  // UCI over WASI: the search runs on the UCI thread
++#else
+     if (Timer) {
+         pthread_join(Timer, NULL);
+         Timer = 0;
+     }
+ 
+     pthread_create(&Timer, NULL, (void*(*)(void*))search_go, NULL);
++#endif
+ }
+ 
+ static void eval()
+@@ -174,7 +195,13 @@ void uci_loop()
+ {
+     char line[8192], *linePos;
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end
++    for (const char *l; (l = uci_getline()) != NULL;) {
++        snprintf(line, sizeof line, "%s", l);
++#else
+     while (fgets(line, 8192, stdin)) {
++#endif
+         const char *token = strtok_r(line, " \n", &linePos);
+ 
+         if (!strcmp(token, "uci"))
