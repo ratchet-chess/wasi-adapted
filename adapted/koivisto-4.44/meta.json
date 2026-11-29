@@ -1,0 +1,117 @@
+{
+  "name": "Koivisto",
+  "version": "4.44",
+  "historical": true,
+  "eval": "hce",
+  "date": "2021-05-05",
+  "year": 2021,
+  "originalAuthors": [
+    "Kim Kåhre",
+    "Finn Eggers",
+    "Eugenio Bruno"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Koivisto",
+  "blurb": "Koivisto 4.44 is a May 2021 development build of Kim Kåhre and Finn Eggers' GPL C++ UCI chess engine, first released in 2020, the version that won the Qualification League of TCEC Season 21, before Koivisto moved to its own NNUE in version 5.0. It pairs singular extensions with multi-cut, razoring, reverse futility and null-move pruning, late-move, history and SEE pruning, internal iterative reductions and table-driven late-move reductions, ordered by capture, butterfly and counter-move histories with killer moves, and a hand-crafted tapered evaluation tuned by gradient descent. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 21 Qualification League",
+      "result": "1st (20/26; promoted)",
+      "date": "2021-05",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 21 League 4",
+      "result": "3rd (14.5/22)",
+      "date": "2021-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper, with the search run on the UCI thread and Threads fixed to 1; built by hand with the makefile's flags; a bare go, which the native engine ignores, searches as go infinite; node counts equal the native popcnt build's, whose bench is the one the commit message states; no Syzygy tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Sliding attacks from fancy magic bitboard tables."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening and mate distance pruning."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A window around the last score from depth 6, doubled on each fail."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Up to depth 3, a quiescence search decides nodes whose eval is below beta by a margin."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "Static null-move pruning up to depth 7, by a margin per ply."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning with a reduction by depth and by the eval's margin over beta, where the side to move has more than pawns."
+    },
+    {
+      "key": "Internal_Iterative_Reductions",
+      "label": "Internal Iterative Reductions",
+      "group": "Search",
+      "implementation": "One ply less from depth 4 where the hash has no move."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "Singular extensions from depth 8 that cancel the parent's reduction, with multi-cut."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Table reductions adjusted by history, killers, improvement, PV nodes and the side behind a null move."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late-Move & History Pruning",
+      "group": "Search",
+      "implementation": "Late-move and history pruning of quiet moves, and SEE pruning of losing moves."
+    },
+    {
+      "key": "History_Heuristic#Capture_History",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Capture, butterfly and counter-move histories with killer moves."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "One entry per slot, replaced by age, PV nodes and depth."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Pawn structure, outposts, mobility, king safety, safe checks, threats, hanging and pinned pieces, tapered by phase."
+    },
+    {
+      "key": "Automated_Tuning",
+      "label": "Gradient Tuning",
+      "group": "Evaluation",
+      "implementation": "Evaluation weights tuned by gradient descent on the logistic error against labelled positions."
+    }
+  ]
+}
