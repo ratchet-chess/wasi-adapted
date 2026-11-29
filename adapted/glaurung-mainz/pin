@@ -15,7 +15,8 @@ go="wtime 1000000000 btime 1000000000 nodes 1000000"
 # clock; and it sorts its root moves with qsort and keys that never call two moves equal, so their order depends on
 # the C library; and its pawn structure and king safety read past the ends of MdpPenalty and SafetyTable, values that
 # depend on how each build laid out its data. The gate compiles the bitbase into the native build too, drops that
-# line, sorts the root moves by insertion, and clamps the two reads to each table's last entry, in both builds.
+# line, sorts the root moves by insertion, and clamps the two reads to each table's last entry, in both builds. The
+# clamps are a gate for the engine's own undefined reads: the released module keeps the reads, as the engine has them.
 gate=kpk-info-sort-bounds.patch
 # LICENSE is the archive's src/Copying.txt, verbatim: tools/package.ts looks for a license file at the top of the tree
 # only, and would otherwise ship version 3's text.
