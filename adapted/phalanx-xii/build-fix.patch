@@ -1,0 +1,131 @@
+Phalanx XII (GPL-2.0-or-later): two help texts held newlines inside a string literal,
+which current gcc rejects, and a switch ended in a bare default label. The texts are
+rewritten line for line; no code changes. Apply with patch -p1 in phalanx-12.orig/.
+
+--- a/io.c
++++ b/io.c
+@@ -791,7 +791,7 @@
+ {	case 0: puts("off"); break;
+ 	case 1: puts("on"); break;
+ 	case 2: puts("on (pondering)"); break;
+-	default:
++	default: ;
+ }
+ 
+ printf("Transposition table ... ");
+@@ -1020,31 +1020,31 @@
+ /* COMMAND: help */
+ 	if( strncmp( Inp, "help\n", 5 ) == 0 )
+ 	{
+-		printf("
+-COMMAND SUMMARY
+-
+-about              about Phalanx, show settings
+-bd                 display position
+-book               enable/disable opening book
+-both               machine plays both
+-depth              set search depth (xboard)
+-fen                display position in FEN
+-force              user plays both (xboard)
+-go                 switch sides, start computing (xboard)
+-help               this help
+-history            show game moves
+-level N M I        set level to N moves in M minutes, increment I seconds
+-new                new game (xboard)
+-post               show thinking (xboard)
+-nopost             do not show thinking (xboard)
+-quit               quit (same as 'exit' or end of file character)
+-score              show static evaluation
+-time <N>           remaining time is N/100 s (xboard)
+-undo               undo last ply (xboard)
+-<EPD position>     set test position, start search, show result
+-#                  comment
+-
+-");
++		printf("\n"
++"COMMAND SUMMARY\n"
++"\n"
++"about              about Phalanx, show settings\n"
++"bd                 display position\n"
++"book               enable/disable opening book\n"
++"both               machine plays both\n"
++"depth              set search depth (xboard)\n"
++"fen                display position in FEN\n"
++"force              user plays both (xboard)\n"
++"go                 switch sides, start computing (xboard)\n"
++"help               this help\n"
++"history            show game moves\n"
++"level N M I        set level to N moves in M minutes, increment I seconds\n"
++"new                new game (xboard)\n"
++"post               show thinking (xboard)\n"
++"nopost             do not show thinking (xboard)\n"
++"quit               quit (same as 'exit' or end of file character)\n"
++"score              show static evaluation\n"
++"time <N>           remaining time is N/100 s (xboard)\n"
++"undo               undo last ply (xboard)\n"
++"<EPD position>     set test position, start search, show result\n"
++"#                  comment\n"
++"\n"
++"");
+ 		Inp[0]='\0'; return 1;
+ 	}
+ 
+--- a/phalanx.c
++++ b/phalanx.c
+@@ -11,31 +11,31 @@
+ void badoptions(void)
+ {
+ printf("\
+-Phalanx is a chess playing program.
+-Usage:    phalanx [options] [<moves> <minutes> [<increment in seconds>]]
+-          phalanx [options] [<seconds per move>]
+-Options:  -T <transposition table size in cells>, one cell is %i bytes
+-                                              default: %u cells
+-          -t <transposition table size in kilobytes>
+-          -f <fixed search time in seconds>
+-          -x <+/->  xboard mode on/off        default: on
+-          -p <+/->  permanent brain on/off    default: off
+-          -s <+/->  show thinking on/off      default: off
+-          -c <+/->  cpu time                  default: off
+-          -o <+/->  polling input             default: on
+-          -b <+/->  opening book              default: on
+-          -r <resign value in centipawns>     default: 0 (no resigning)
+-          -e <easy level 0...100>             default: 0 (best play)
+-             easy level implies no hashtable
+-             and permanent brain and learning off
+-          -l <+/->  learning on/off           default: off
+-          -v  version
+-          -P <primary book dir>
+-          -S <secondary book dir>
+-          -L <learning file dir>
+-Examples: phalanx -c+ -s+ -o - -x- -f 60 -t4000
+-          xboard -fcp \"phalanx -r800\"
+-", sizeof(thashentry), SizeHT );
++Phalanx is a chess playing program.\n"
++"Usage:    phalanx [options] [<moves> <minutes> [<increment in seconds>]]\n"
++"          phalanx [options] [<seconds per move>]\n"
++"Options:  -T <transposition table size in cells>, one cell is %i bytes\n"
++"                                              default: %u cells\n"
++"          -t <transposition table size in kilobytes>\n"
++"          -f <fixed search time in seconds>\n"
++"          -x <+/->  xboard mode on/off        default: on\n"
++"          -p <+/->  permanent brain on/off    default: off\n"
++"          -s <+/->  show thinking on/off      default: off\n"
++"          -c <+/->  cpu time                  default: off\n"
++"          -o <+/->  polling input             default: on\n"
++"          -b <+/->  opening book              default: on\n"
++"          -r <resign value in centipawns>     default: 0 (no resigning)\n"
++"          -e <easy level 0...100>             default: 0 (best play)\n"
++"             easy level implies no hashtable\n"
++"             and permanent brain and learning off\n"
++"          -l <+/->  learning on/off           default: off\n"
++"          -v  version\n"
++"          -P <primary book dir>\n"
++"          -S <secondary book dir>\n"
++"          -L <learning file dir>\n"
++"Examples: phalanx -c+ -s+ -o - -x- -f 60 -t4000\n"
++"          xboard -fcp \"phalanx -r800\"\n"
++"", sizeof(thashentry), SizeHT );
+ exit(0);
+ }
+ 

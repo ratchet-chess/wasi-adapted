@@ -1,0 +1,96 @@
+{
+  "name": "Phalanx",
+  "version": "XII",
+  "historical": true,
+  "eval": "hce",
+  "date": "1998-03-01",
+  "year": 1998,
+  "originalAuthors": [
+    "Dušan Dobeš"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Debian's orig tarball of Phalanx XII (phalanx_12.orig.tar.gz on snapshot.debian.org), since no public git repo holds this version. Its README states the GNU General Public License, version 2 or any later version, and COPYING holds version 2.",
+  "cpwPage": "Phalanx",
+  "blurb": "Phalanx XII is the March 1998 release of Dušan Dobeš's GPL chess program in C, written under Linux from 1997 with an xboard-compatible interface. It searches in hundredths of a ply, with aspiration windows, a null-window search after the first move, a verified null move, fractional check, recapture and pawn-push extensions, and forward pruning at the frontier and in the quiescence search. Its evaluation scores the board in two passes and blends a middlegame and an endgame score by the material left. Adapted to UCI over WASI through the XBoard shim, which speaks UCI to the host and XBoard to the engine inside the module.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build. The engine keeps its own XBoard command loop; the shim translates UCI into its protocol 1 commands and its replies and thinking lines into UCI, and its periodic input check polls the shim. A guarded setboard command sets FEN positions, since XII's edit command breaks with Black to move. Natively it is driven over XBoard and compared over a position file at depth 6 with a gate: its root sort's tie order comes from the C library's qsort, and a castling move's order key starts from uninitialized stack, so the module can order those moves differently from the native build. Both builds take a build fix that no current compiler can do without: two help texts with line ends inside string literals are rewritten line for line, and a bare default label gets an empty statement. No opening book and no learning file.",
+  "features": [
+    {
+      "key": "10x12_Board",
+      "label": "10x12 Mailbox",
+      "group": "Board",
+      "implementation": "A 120-square mailbox with linked piece lists that start at each king."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Iterations in hundredths of a ply, each ending at a frontier ply before the quiescence search."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A window of 60 centipawns around the last iteration's score at the root."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "A null window after the first move, and a 5-centipawn window at the root."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Three plies of reduction, verified by a search of the replies; a collapse extends the threat."
+    },
+    {
+      "key": "Extensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Check extensions scaled by the replies and checks in a row, recaptures and passed-pawn pushes."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Forward Pruning",
+      "group": "Search",
+      "implementation": "A frontier stand pat on the lazy score with a margin that tracks the position."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Captures filtered by SEE and victim value, with safe checks near a weak king."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "The last best move at the ply, a reply killer per opponent move, and a history table."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "Exchange evaluation for move order, quiescence pruning and trapped-piece terms."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A table kept for the session, aged per search."
+    },
+    {
+      "key": "Evaluation_Hash_Table",
+      "label": "Eval Cache",
+      "group": "Tables",
+      "implementation": "A cache of 64K whole-evaluation entries keyed by the position's hash."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Material Blend",
+      "group": "Evaluation",
+      "implementation": "Middlegame and endgame scores blended by total material, from two passes over a colour-flipped board."
+    }
+  ]
+}

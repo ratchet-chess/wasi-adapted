@@ -1,0 +1,26 @@
+startpos moves g1f3 d7d5 g2g3 c7c6 f1g2 g8f6 d2d3 c8g4 h2h3 g4h5 b2b3 e7e6 c1b2
+startpos moves e2e4 e7e5 g1f3 b8c6 b1c3 f8c5 f3e5 c6e5 d2d4 c5d6 d4e5 d6e5
+startpos moves e2e4 c7c5 g1f3 b8c6 b1c3 g8f6 f1b5 g7g6 e4e5 f6g4 b5c6
+startpos moves d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2
+startpos moves e2e4 e7e6 d2d4 d7d5 b1d2 g8f6
+startpos moves d2d4 g8f6 g1f3 g7g6 g2g3 f8g7 f1g2 d7d5 e1g1 e8g8 b1d2 c7c6 c2c3 b8d7 f1e1 c6c5
+startpos moves d2d4 d7d6 e2e4 g8f6 f2f3 d6d5 b1c3
+startpos moves d2d4 d7d5 c2c4 c7c6 g1f3 e7e6 d1c2 d5c4 c2c4
+startpos moves c2c4 e7e6 g1f3 g8f6 g2g3 d7d5 f1g2 d5c4 d1a4 b8d7
+startpos moves d2d4 d7d6 c2c4 e7e5 g1f3 b8d7
+startpos moves d2d4 d7d5 c2c4 b8c6 e2e3 e7e5 c4d5
+startpos moves e2e4 e7e5 g1f3 g8f6 d2d4 f6e4 f1d3 d7d5 f3e5 b8d7 b1c3 e4c3 b2c3 d7e5
+startpos moves c2c4 g7g6 d2d4 g8f6 b1c3
+startpos moves c2c4 g8f6 b1c3
+startpos moves g2g3 e7e5 c2c4
+startpos moves e2e4 c7c5 g2g3 d7d5 f1g2 d5e4 b1c3
+startpos moves c2c4 g7g6 g1f3 f8g7 d2d4 g8f6 b1c3 d7d5 e2e3 e8g8 d1b3 e7e6 c1d2 b7b6 a1d1
+startpos moves c2c4 e7e5 g2g3 g8f6 f1g2 d7d5 c4d5 f6d5 b1c3
+startpos moves e2e4 e7e5 g1f3
+startpos moves d2d4 d7d5 g1f3
+startpos moves g1f3 d7d5 g2g3 c8g4 f1g2 b8d7 c2c4 e7e6 d1b3 d7c5 b3c2 d5d4 d2d3 g4f3 e2f3
+startpos moves e2e4 c7c5 g1f3 e7e6 b1c3 a7a6 g2g3 b7b5 f1g2 c8b7 d2d4 b5b4 c3a4 c5d4 f3d4 d8a5
+startpos moves d2d4 e7e6 g1f3 d7d5 g2g3
+startpos moves c2c4 g8f6 b1c3 d7d6 d2d4 e7e5
+startpos moves e2e4 c7c5 c2c3 e7e6 d2d4 d7d5 e4d5 e6d5 c1e3 c5c4 b2b3 c4b3 a2b3 f8d6 f1d3
+startpos moves e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6

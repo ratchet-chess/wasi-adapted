@@ -1,0 +1,139 @@
+diff -ru a/evaluate.c b/evaluate.c
+--- a/evaluate.c	2026-11-28 22:57:21.772665641 -0600
++++ b/evaluate.c	2026-11-28 22:57:21.805594508 -0600
+@@ -243,6 +243,12 @@
+ 
+ Nodes++;
+ 
++#ifdef __wasi__
++/* UCI over WASI: the shim's poll every 1024 nodes, so a stop or the end of a movetime is heard at once; the
++   engine's own check below hears input about once a second */
++if( Flag.polling && (Nodes & 1023) == 0 && uci_xboard_poll() ) interrupt(0);
++#endif
++
+ if( Flag.level == fixedtime || Flag.level == timecontrol )
+ if( ( Nodes % timeslice ) == 0 )
+ {
+@@ -276,6 +282,7 @@
+ 
+ 		if( Flag.post && !Flag.xboard ) verboseline( A_m, A_i, A_n );
+ 
++#ifndef __wasi__
+ if(Flag.polling)
+ {
+   static fd_set readfds;
+@@ -290,6 +297,7 @@
+   data=FD_ISSET(fileno(stdin), &readfds);
+   if(data) interrupt(0);
+ }
++#endif
+ 
+ 		lnodes = Nodes;
+ 	}
+diff -ru a/io.c b/io.c
+--- a/io.c	2026-11-28 22:57:21.772665641 -0600
++++ b/io.c	2026-11-28 22:57:21.806151252 -0600
+@@ -533,6 +533,54 @@
+ 
+ 
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: infoline's lines as the XBoard thinking lines the shim reads, "ply score time nodes pv" with
++ * the time in centiseconds and a mate as 100000 + N. A new best line (type 1) and the final summary (type 0)
++ * stay; the fail and end-of-iteration lines are dropped. The summary is the one line printed whatever the
++ * search's speed, so it holds the search's node count.
++ */
++static int xboard_score( int v )
++{
++	if( v > CHECKMATE-100 ) return 100000 + (CHECKMATE-v+1)/2;
++	if( v < -CHECKMATE+100 ) return -100000 - (CHECKMATE+v)/2;
++	return v;
++}
++
++int xboard_line( const char *line, char *out, size_t size )
++{
++	static int summary = 0, depth, value, cs;
++	static long nodes;
++	int d, v, s, c, n;
++	long nd;
++
++	if( sscanf( line, "Depth=%d, Value=%d, Time=%d.%d, Last turn=%*d.%*d, Nodes=%ld",
++	            &depth, &value, &s, &c, &nodes ) == 5 )
++	{ cs = 100*s + c; summary = 1; return -1; }
++
++	if( summary && strncmp( line, "PV = ", 5 ) == 0 )
++	{
++		summary = 0;
++		snprintf( out, size, "%d %d %d %ld %s", depth, xboard_score(value), cs, nodes, line+5 );
++		return 1;
++	}
++	summary = 0;
++
++	if( strstr( line, "Mate in" ) != NULL ) return -1;
++
++	if( sscanf( line, "%d.%d %d %ld%n", &d, &v, &s, &nd, &n ) == 4 )
++	{
++		if( strchr( line+n, '!' ) || strchr( line+n, '?' ) ) return -1;
++		snprintf( out, size, "%d %d %d %ld%s", d, xboard_score(v), 100*s, nd, line+n );
++		return 1;
++	}
++
++	if( sscanf( line, "%d -> ", &d ) == 1 && strstr( line, " -> " ) ) return -1;
++
++	return 0;
++}
++#endif
++
+ void verboseline( tmove* m, int i, int n )
+ {
+ 	char s[256];
+@@ -1122,6 +1170,17 @@
+ 		edit();
+ 	}
+ 
++#ifdef __wasi__
++/* UCI over WASI: setboard FEN, so the shim can set any position. XII's edit takes the side to move as its
++   first colour, so xboard's way to set Black to move gives a board with the colours swapped. */
++	if( strncmp( Inp, "setboard ", 9 ) == 0 )
++	{
++		if( Flag.ponder >= 2 ) { Abort = 1; return 0; }
++		if( setfen( Inp+9 ) == 0 ) Flag.machine_color = 0;
++		Inp[0]='\0'; return 1;
++	}
++#endif
++
+ /* COMMAND: test a position */
+ 	if( sevenslashes(Inp) ) /* test */
+ 	{
+diff -ru a/phalanx.c b/phalanx.c
+--- a/phalanx.c	2026-11-28 22:57:21.772665641 -0600
++++ b/phalanx.c	2026-11-28 22:57:21.804905853 -0600
+@@ -95,6 +95,11 @@
+   { 0,0,0,0 }
+ };
+  
++#ifdef __wasi__
++/* UCI over WASI: the shim first, since the next line sets stdout's buffering; it may set a FEN by setboard */
++uci_xboard_start(&(uci_xboard_engine){ "Phalanx XII", "Dusan Dobes", UCI_XBOARD_SETBOARD, xboard_line });
++#endif
++
+ /* Do NOT buffer I/O - needed for communication with xboard */
+ setvbuf(stdout, (char*)NULL, _IONBF, 0);
+ 
+diff -ru a/phalanx.h b/phalanx.h
+--- a/phalanx.h	2026-11-28 22:57:21.773822626 -0600
++++ b/phalanx.h	2026-11-28 22:57:21.804587430 -0600
+@@ -15,6 +15,12 @@
+ #include <sys/time.h>
+ #include <sys/types.h>
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int xboard_line(const char *line, char *out, size_t size);
++#endif
++
+ /*
+  * COMPATIBILITY
+  */

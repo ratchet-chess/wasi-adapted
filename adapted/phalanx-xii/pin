@@ -1,0 +1,25 @@
+# Phalanx XII, by Dusan Dobes (1998). README: "either version 2, or (at your option) any later version"; COPYING
+# is the GNU General Public License, version 2.
+# No git repo holds XII: the SourceForge git and Debian's packaging git start at XXII. This is Debian's orig tarball
+# of XII on snapshot.debian.org, file 476fdfcdb5a1b45c3f1ba1509541c23088cccfa2 there.
+url=https://snapshot.debian.org/archive/debian-archive/20090802T004153Z/debian/dists/hamm/hamm/source/games/phalanx_12.orig.tar.gz
+sha256=16c1727e00265fccdf219afabd34be47425836333d1179e5a478ec686a56ff37
+dir=phalanx-12.orig
+license=GPL-2.0-or-later
+module=phalanx-xii.wasm
+# It speaks XBoard, protocol version 1, and has no bench. The module speaks UCI through the XBoard shim
+# (helper/uci_xboard.c). The native build is driven over XBoard by tools/positions.ts --xboard: the same XBoard
+# lines the shim sends, with `depth N`, since it refuses sd. Both builds take build-fix.patch first (build.sh): no
+# current C compiler accepts two of its help texts or a bare default label, and the patch rewrites the texts line
+# for line and gives the label an empty statement, which changes nothing the engine does. Its thinking lines before
+# 0.5 s are dropped, so the node count is the one of its final summary, which `post` prints: "Depth=6, ..., Nodes=N".
+compare=positions
+go="depth 6"
+native=xboard
+xboard_depth=depth
+xboard_nodes='Nodes=([0-9]+)'
+# Two orders of moves depend on more than the search. The root sort is libc's qsort, and ties in its key take the
+# order the library's sort gives them: glibc's merge sort keeps them, wasi-libc's smoothsort does not. A castling
+# move's order key starts from whatever the stack holds, since link_castling leaves in1, in2, in2a and value unset.
+# The gate gives both builds a stable sort and those fields fixed values.
+gate=stable-order.patch

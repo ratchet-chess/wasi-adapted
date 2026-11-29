@@ -1,0 +1,25 @@
+--- a/genmoves.c
++++ b/genmoves.c
+@@ -297,6 +297,8 @@
+    m->from = A1; /* anything different from 0 */ \
+    m->to = A1; \
+    m->dch = 100; \
++   /* the gate: the fields the release leaves as the stack holds them, so the order key is the same in both builds */ \
++   m->in1 = m->in2a = B[L[Color].next]; m->in2 = 0; m->value = 0; \
+    m->special = C; \
+    i++; \
+  }
+--- a/search.c
++++ b/search.c
+@@ -221,7 +221,10 @@
+ 		else if( result > secondbest ) secondbest = result;
+ 	}
+ 
+-	qsort( m+1, n-1, sizeof(tmove), sortkey );
++	/* the gate: a stable sort, the order glibc's merge sort gives, in both builds */
++	{ int i, j; tmove t;
++	  for( i=2; i<n; i++ )
++	  { t = m[i]; for( j=i; j>1 && sortkey( &m[j-1], &t ) > 0; j-- ) m[j] = m[j-1]; m[j] = t; } }
+ 
+ 	if( n == 1 ) EasyMove = 3;
+ 	else
