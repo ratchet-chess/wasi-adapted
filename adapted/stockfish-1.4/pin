@@ -5,6 +5,7 @@ commit=67ac358ef2097994bf302c883937da647926e3cc
 dir=src
 license=GPL-3.0-or-later
 module=stockfish.wasm
+# The release current at WCRCC 2009, where Stockfish placed 3rd; no source names the version it played there.
 # Its bench has a depth limit, but natively it reads the end of its input as a quit and ends after the first
 # position, so both builds are compared over a position file.
 compare=positions

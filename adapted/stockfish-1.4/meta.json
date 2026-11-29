@@ -16,7 +16,7 @@
   "blurb": "Stockfish 1.4 is the July 2009 release of the GPL-licensed C++ UCI chess engine that Marco Costalba forked from Tord Romstad's Glaurung 2.1 in 2008, by then developed with Joona Kiiski. On Glaurung's magic bitboards and PVS it adds a dynamic aspiration window at the root, null move with a depth-dependent reduction and verification, razoring and futility margins indexed by depth, history-based move-count pruning and late-move reductions, and a hand-crafted evaluation of mobility, king safety, space and passed pawns, with pawn and material hash tables and a KPK bitbase. Adapted to UCI over WASI with its search's input on the poll helper.",
   "results": [
     {
-      "where": "WCRCC 2009 (ICC, Stockfish 1.4 era)",
+      "where": "WCRCC 2009 (ICC; version unread, 1.4 the release current)",
       "result": "3rd (9/12)",
       "date": "2009-08",
       "kind": "tournament"
