@@ -16,10 +16,17 @@
 #                    (default bench)
 #                    positions: both builds give the same moves and node counts over positions.txt, each position
 #                    in a fresh process, searched by `go`, the go command's arguments (tools/positions.ts)
+#   native           xboard: the native build speaks XBoard, and the module UCI through the XBoard shim
+#                    (helper/uci_xboard.h); compare=positions drives the native build with tools/positions.ts --xboard
+#   xboard_depth     with native=xboard, how the native build takes a depth: sd (default), or depth for an engine
+#                    that refuses sd
+#   xboard_nodes     with native=xboard, a regex whose first group is the native build's node count, where its
+#                    thinking lines do not hold the whole search's (default: the last thinking line's nodes)
 #   gate             a patch in this folder, for an engine whose comparison depends on something besides its search:
-#                    its standard library, its clock, or the native build's threads or input. The native build and
-#                    a second module are then built with it, and compare=positions compares those two. The module
-#                    that is checked and kept has the edits alone.
+#                    its standard library, its clock, the native build's threads or input, or the engine's own
+#                    undefined reads (uninitialized fields, reads past a table's end). The native build and a second
+#                    module are then built with it, and compare=positions compares those two. The module that is
+#                    checked and kept has the edits alone.
 #
 # build.sh is run as `sh build.sh native|module <tree> <out>`: it builds the tree, the engine's code with or
 # without the edits, into the file <out>. A folder's fetch.sh, when it has one, gets what a build needs besides
@@ -62,7 +69,7 @@ folder=${2:-}
 [ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
-dir=. bench_args=bench compare='' nodes='' go='' module='' gate='' commit='' sha256=''
+dir=. bench_args=bench compare='' nodes='' go='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes=''
 . "$folder/pin"
 
 case "$cmd" in
@@ -138,7 +145,12 @@ case "$cmd" in
         exec bun "$here/tools/wasi-check.ts" "$work/out/$module" --bench "$nodes" --bench-args "$bench_args"
         ;;
       positions)
-        bun "$here/tools/positions.ts" "$folder/positions.txt" "$go" "$work/out/native" > "$work/out/native-positions.txt"
+        if [ "$native" = xboard ]; then
+          bun "$here/tools/positions.ts" --xboard "$xboard_depth" ${xboard_nodes:+--nodes "$xboard_nodes"} \
+            "$folder/positions.txt" "$go" "$work/out/native" > "$work/out/native-positions.txt"
+        else
+          bun "$here/tools/positions.ts" "$folder/positions.txt" "$go" "$work/out/native" > "$work/out/native-positions.txt"
+        fi
         bun "$here/tools/positions.ts" "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared" > "$work/out/module-positions.txt"
         [ "$(sha256sum < "$work/out/native-positions.txt")" = "$(sha256sum < "$work/out/module-positions.txt")" ] \
           || { echo "the module's moves and node counts differ from the native build's$with: $work/out/*-positions.txt" >&2; exit 1; }
