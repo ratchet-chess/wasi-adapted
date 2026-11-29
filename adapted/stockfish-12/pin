@@ -1,4 +1,7 @@
-# Stockfish 12, by the Stockfish developers (see AUTHORS)
+# Stockfish 12, by the Stockfish developers (see AUTHORS). Its files state the GPL, version 3 or any later version.
+# Its net, nn-82215d0fd0df.nnue, is a file of the official-stockfish networks repository, added at 472d2a5f6a1d.
+# That commit's README states that every net in the repository was uploaded under CC0, and that statement is the
+# net's license; the repository's later LICENSE file repeats it.
 url=https://github.com/official-stockfish/Stockfish
 commit=c306d838697011da0a960758dde3f7ede6849060
 dir=src
