@@ -1,0 +1,22 @@
+diff --git a/movegen.cpp b/movegen.cpp
+index 345f2a7..8549fe5 100644
+--- a/movegen.cpp
++++ b/movegen.cpp
+@@ -147,7 +147,7 @@ void RootMoveGenerator::reorder(Move pvMove,int depth)
+    if (depth <= EASY_PLIES && moveList.size() > 2) {
+        // we are in the "wide window" part of the search, so
+        // reorder non-PV moves by search scores
+-       std::sort(moveList.begin()+1,moveList.end(),compareScores);
++       std::stable_sort(moveList.begin()+1,moveList.end(),compareScores);
+    }
+ }
+ 
+@@ -183,7 +183,7 @@ void RootMoveGenerator::reorderByScore() {
+    for (unsigned i = 0; i < moveList.size(); i++) {
+       ClearUsed(moveList[i].move);
+    }
+-   std::sort(moveList.begin(),moveList.end(),compareScores);
++   std::stable_sort(moveList.begin(),moveList.end(),compareScores);
+ }
+ 
+ 

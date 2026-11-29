@@ -1,0 +1,159 @@
+diff --git a/arasanx.cpp b/arasanx.cpp
+index 7aeb481..6478965 100644
+--- a/arasanx.cpp
++++ b/arasanx.cpp
+@@ -47,6 +47,9 @@ extern "C"
+ #include <iomanip>
+ #include <algorithm>
+ #include <iterator>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ using namespace std;
+ 
+ static int verbose = 0, post = 0;
+@@ -200,6 +203,23 @@ static void dispatchCmd(const string &cmd) {
+     }
+ }
+ 
++#ifdef __wasi__
++// UCI over WASI: whether only a stop ends the search: go infinite, or a go with no clock, movetime or depth
++static bool uci_wasi_unbounded = false;
++
++// UCI over WASI: the search's time check hears its input here, from the helper, in place of the input thread. A
++// ponderhit goes to check_command, as it did there, and a stop or a quit stops the search, as they did; the helper
++// answers isready, and queues every other line for the UCI loop.
++void uci_wasi_poll() {
++    int heard = uci_poll(uci_wasi_unbounded || pondering);
++    if (heard & UCI_PONDERHIT) {
++        int terminate;
++        check_command("ponderhit", terminate);
++    }
++    if (heard & UCI_STOP) searcher->stop();
++}
++#endif
++
+ static void processCmdChars(char *buf,int len) {
+     // try to parse the buffer into command lines
+     for (int i = 0; i < len; i++) {
+@@ -2427,9 +2447,14 @@ static bool do_command(const string &cmd, Board &board) {
+         cout << "option name OwnBook type check default true" << endl;
+         cout << "option name Book selectivity type spin default " <<
+             options.book.selectivity << " min 0 max 100" << endl;
++#ifdef __wasi__
++        // UCI over WASI: a module starts no thread
++        cout << "option name Threads type spin default 1 min 1 max 1" << endl;
++#else
+         cout << "option name Threads type spin default " <<
+             options.search.ncpus << " min 1 max " <<
+             Constants::MaxCPUs << endl;
++#endif
+         cout << "option name UCI_LimitStrength type check default false" << endl;       cout << "option name UCI_Elo type spin default " <<
+             1000+options.search.strength*16 << " min 1000 max 2600" << endl;
+         cout << "uciok" << endl;
+@@ -2533,6 +2558,9 @@ static bool do_command(const string &cmd, Board &board) {
+         else if (name == "Threads") {
+             int threads = options.search.ncpus;
+             if (Options::setOption<int>(value,threads) && threads >0 && threads <= Constants::MaxCPUs) {
++#ifdef __wasi__
++                threads = 1; // UCI over WASI: a module starts no thread
++#endif
+                 options.search.ncpus = threads;
+                 searcher->setThreadCount(options.search.ncpus);
+             }
+@@ -2826,6 +2854,16 @@ static bool do_command(const string &cmd, Board &board) {
+                 ponderhit = 0;
+             }
+         }
++#ifdef __wasi__
++        {
++            bool limited = false;
++            stringstream words(cmd_args);
++            for (string word; words >> word;) {
++                limited = limited || word == "wtime" || word == "btime" || word == "movetime" || word == "depth";
++            }
++            uci_wasi_unbounded = infinite || !limited;
++        }
++#endif
+         forceMode = 0;
+         if (do_ponder) {
+             ponder(board,NullMove,NullMove,1);
+@@ -3381,7 +3419,7 @@ int CDECL main(int argc, char **argv) {
+         inputPoll,NULL,
+         0,
+         &id);
+-#else
++#elif !defined(__wasi__) // UCI over WASI: a module starts no thread; the UCI loop and the search read the helper
+     if (pthread_create(&pollingThreadHandle, NULL, inputPoll, NULL)) {
+         perror("input thread creation failed");
+     }
+@@ -3482,12 +3520,28 @@ int CDECL main(int argc, char **argv) {
+         searcher->registerPostFunction(post_output);
+ 
+         while(!polling_terminated) {
++#ifdef __wasi__
++           if (uciWaitState) {
++              // UCI over WASI: a go that waits for its stop or ponderhit waits in the helper, which answers isready,
++              // and the end of input ends the wait as a stop does
++              int heard = uci_wait();
++              if (heard & UCI_PONDERHIT) processCmdInWaitState("ponderhit");
++              else if (heard & UCI_STOP) processCmdInWaitState("stop");
++              continue;
++           }
++           // UCI over WASI: the helper gives each line, without its line end, and the line goes where the input
++           // thread sent it
++           const char *line = uci_getline();
++           if (line == NULL) break;
++           if (*line) dispatchCmd(line);
++#else
+            if (inputSem.wait()) {
+ #ifdef UCI_LOG
+               cout << "wait interrupted" << endl << (flush);
+ #endif
+               break;
+            }
++#endif
+            while (!pending.empty()) {
+               Lock(input_lock);
+               string cmd (pending.front());
+diff --git a/bookutll.cpp b/bookutll.cpp
+index 99926bc..26b75a8 100644
+--- a/bookutll.cpp
++++ b/bookutll.cpp
+@@ -91,9 +91,11 @@ void BookUtil::unmap(void *p,size_t length)
+ }
+ 
+ void BookUtil::sync(void *start, size_t size) {
++#ifndef __wasi__ // UCI over WASI: wasi-libc's mmap emulation has no msync, and a module writes no book
+   if (msync(start,size,MS_SYNC)) {
+     perror("book sync failed");
+   }
++#endif
+ }
+ 
+ void BookUtil::closeMap(MEM_HANDLE h)
+diff --git a/search.cpp b/search.cpp
+index 6890573..7126881 100644
+--- a/search.cpp
++++ b/search.cpp
+@@ -29,6 +29,10 @@
+ extern fstream ucilog;
+ #endif
+ 
++#ifdef __wasi__
++void uci_wasi_poll();
++#endif
++
+ static const int ASPIRATION_WINDOW[] =
+     {(int)(0.375*PAWN_VALUE), 
+      (int)(0.75*PAWN_VALUE),
+@@ -487,6 +491,9 @@ Search::~Search() {
+ }
+ 
+ int Search::checkTime(const Board &board,int ply) {
++#ifdef __wasi__
++    uci_wasi_poll(); // UCI over WASI: the search runs on the UCI thread, and hears its input beside its time check
++#endif
+     if (controller->stopped) {
+         controller->terminateNow();
+     }

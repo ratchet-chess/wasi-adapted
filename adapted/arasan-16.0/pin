@@ -1,0 +1,13 @@
+# Arasan 16.0, by Jon Dart. doc/license.txt states the MIT License for its src, book, doc, prj and tests.
+url=https://github.com/jdart1/arasan-chess
+commit=3bf66d341d7aa1022b80cab67c9074d31d3fb924
+dir=src
+license=MIT
+module=arasan.wasm
+# It has no bench.
+compare=positions
+go="depth 10"
+# The root's move sort is std::sort, which orders equal scores one way under libstdc++ and another under libc++.
+# The gate sorts them with std::stable_sort in both builds.
+gate=stable-sort.patch
+# JSC's optimizing wasm tier miscompiles Scoring::pieceScore at -O3 (Bun 1.4.4), so the module's scoring.cpp is -O1.

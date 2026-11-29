@@ -1,0 +1,105 @@
+{
+  "name": "Arasan",
+  "version": "16.0",
+  "historical": true,
+  "eval": "hce",
+  "date": "2013-07-24",
+  "year": 2013,
+  "originalAuthors": [
+    "Jon Dart"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "The tree has no license file at its root. Its doc/license.txt states the MIT License for its src, book, doc, prj and tests directories.",
+  "upstreamTag": "v16.0.0",
+  "cpwPage": "Arasan",
+  "blurb": "Arasan 16.0 is the July 2013 release of Jon Dart's MIT-licensed C++ chess engine, developed since 1994. It came three days after Arasan won the 2013 ACCA World Computer Rapid Chess Championship. It pairs magic bitboards and a young-brothers-wait parallel search with PVS in fractional plies, aspiration windows, static null-move pruning, razoring, null-move pruning, futility, late-move, history and SEE pruning, internal iterative deepening and late-move reductions, with killer and history ordering, and a hand-crafted evaluation of mobility, outposts, pawn structure, passed pawns and king safety. Adapted to UCI over WASI with its search's input on the poll helper in place of its input thread.",
+  "results": [
+    {
+      "where": "7th ACCA World Computer Rapid Chess Championship (ICC)",
+      "result": "1st (10 points)",
+      "date": "2013-07",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its time check and the wait after an analysis or ponder search read through the helper in place of its input thread; Threads is fixed to 1. The module takes the engine's 32-bit bitboard paths, the native build its 64-bit ones; both builds' moves and node counts are equal over a position file, compared with a stable sort of equal root scores in both, since libstdc++ and libc++ order them differently. The module's scoring.cpp is compiled at -O1, because JSC's optimizing wasm tier (Bun 1.4.4) miscompiles its Scoring::pieceScore at -O3; this changes no search. No tablebases and no opening book file; Hash capped at 1000 MB, the engine's own maximum.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, with a 32-bit form of the multiply for 32-bit builds."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS in fractional plies, with aspiration windows that widen in steps."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null Move Pruning",
+      "group": "Search",
+      "implementation": "At low depths, an eval a depth-scaled margin above beta returns at once."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Razoring at the last plies, as in Glaurung and Toga."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning; a null move that fails low remembers the opponent's threat."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Futility, Late Move & History Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves pruned near the leaves by futility, move count and low history; losing moves by SEE."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search finds a move to try first where the hash table has none."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Fractional reductions of late quiet moves from a table indexed by depth and move number."
+    },
+    {
+      "key": "Young_Brothers_Wait_Concept",
+      "label": "Parallel Search (native)",
+      "group": "Search",
+      "implementation": "Split points shared by a thread pool natively; the module searches on one thread."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "The hash move, winning captures, killers from this ply and two plies up, then history."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A shared table with rehash probes, an eval cache, and pawn and king-cover hash tables."
+    },
+    {
+      "key": "Passed_Pawn",
+      "label": "Pawns & Passed Pawns",
+      "group": "Evaluation",
+      "implementation": "Pawn structure and passed pawns, with outside passers and endgame scoring by material."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety & Mobility",
+      "group": "Evaluation",
+      "implementation": "King attack counts and pawn cover, mobility against pawn attacks, outposts and pins."
+    }
+  ]
+}
