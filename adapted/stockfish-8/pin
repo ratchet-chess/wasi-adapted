@@ -1,0 +1,8 @@
+# Stockfish 8, by Tord Romstad, Marco Costalba, Joona Kiiski and Gary Linscott
+url=https://github.com/official-stockfish/Stockfish
+commit=369eff437cc081eb4b8ab5f519cf3f86b79e87d0
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+compare=bench
+nodes=5926706
