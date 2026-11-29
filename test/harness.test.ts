@@ -18,14 +18,24 @@ describe("tools/simde.sh", () => {
   it("writes native-alias shim headers for each requested name", () => {
     const dir = mkdtempSync(join(tmpdir(), "simde-test-"));
     try {
-      const res = spawnSync("sh", [simdeSh, "shim", "x86/sse4.1.h", "immintrin.h", "emmintrin.h"], {
+      const res = spawnSync("sh", [simdeSh, "shim", "x86/sse2.h", "immintrin.h", "emmintrin.h"], {
         cwd: dir,
         encoding: "utf8",
       });
       assert.equal(res.status, 0, res.stderr);
-      const expected = '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "x86/sse4.1.h"\n';
+      const expected = '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "x86/sse2.h"\n';
       assert.equal(readFileSync(join(dir, "shim/immintrin.h"), "utf8"), expected);
       assert.equal(readFileSync(join(dir, "shim/emmintrin.h"), "utf8"), expected);
+
+      const res4 = spawnSync("sh", [simdeSh, "shim", "x86/sse4.1.h", "smmintrin.h"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(res4.status, 0, res4.stderr);
+      const sse4 = readFileSync(join(dir, "shim/smmintrin.h"), "utf8");
+      assert.ok(sse4.startsWith('#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "x86/sse4.1.h"\n'));
+      assert.ok(sse4.includes("uow_simde_mm_maddubs_epi16"));
+      assert.ok(sse4.includes("#define _mm_maddubs_epi16(a, b) uow_simde_mm_maddubs_epi16((a), (b))"));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

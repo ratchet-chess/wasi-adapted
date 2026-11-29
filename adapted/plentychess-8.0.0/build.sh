@@ -19,10 +19,7 @@ make -C tools arch=ssse3 CXX=g++ CXXFLAGS_EXTRA="-march=x86-64 -mssse3"
 ./tools/process_net false "$state/0178r.bin" "$state/processed.bin"
 # The engine's SSSE3 path, compiled to WebAssembly SIMD: ARCH_X86 and the __SSE*__ macros select it, and SIMDe, which
 # fetch.sh left, stands in for immintrin.h and xmmintrin.h. SIMDe reads x86 feature macros only on an x86 target.
-mkdir -p "$state/shim"
-for header in immintrin.h xmmintrin.h; do
-  printf '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "x86/ssse3.h"\n' > "$state/shim/$header"
-done
+(cd "$state" && sh "$SIMDE_SH" shim x86/ssse3.h immintrin.h xmmintrin.h)
 simd="-msimd128 -D__SSE__ -D__SSE2__ -D__SSE3__ -D__SSSE3__ -I$state/shim -I$state/simde
   -DSIMDE_FLOAT16_API=SIMDE_FLOAT16_API_PORTABLE -DARCH_X86"
 flags="-O3 -DNDEBUG -fcommon -finline-functions -fno-exceptions -fno-rtti -fomit-frame-pointer -I$HELPER $simd"

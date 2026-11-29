@@ -16,8 +16,7 @@ cd "$tree/src"
 # The engine's SSE4 path, compiled to WebAssembly SIMD: USE_SSE4 and the __SSE*__ macros select it, and SIMDe, which
 # fetch.sh left, stands in for immintrin.h. SIMDe reads x86 feature macros only on an x86 target.
 defines=-DUSE_SSE4
-mkdir -p "$state/shim"
-printf '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "x86/sse4.2.h"\n' > "$state/shim/immintrin.h"
+(cd "$state" && sh "$SIMDE_SH" shim x86/sse4.2.h immintrin.h)
 simd="-msimd128 -D__SSE__ -D__SSE2__ -D__SSE3__ -D__SSSE3__ -D__SSE4_1__ -D__SSE4_2__ -I$state/shim -I$state/simde
   -DSIMDE_FLOAT16_API=SIMDE_FLOAT16_API_PORTABLE"
 flags="-O3 -DNDEBUG -Wall -Wextra -Wshadow -Wno-missing-field-initializers -Wno-deprecated-declarations

@@ -17,8 +17,7 @@ else
   "$state/permute128" pulsar.bin model.bin
   # The engine's 128-bit path, compiled to WebAssembly SIMD: the __SSE*__ macros select it, and SIMDe, which
   # fetch.sh left, is included ahead of each file. SIMDe reads x86 feature macros only on an x86 target.
-  mkdir -p "$state/shim"
-  printf '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "x86/sse4.1.h"\n' > "$state/shim/simde.h"
+  (cd "$state" && sh "$SIMDE_SH" shim x86/sse4.1.h simde.h)
   simd="-msimd128 -D__SSE__ -D__SSE2__ -D__SSE3__ -D__SSSE3__ -D__SSE4_1__ -include $state/shim/simde.h \
     -I$state/simde -DSIMDE_FLOAT16_API=SIMDE_FLOAT16_API_PORTABLE"
   # Fathom's mmap is wasi-libc's emulation; a module opens no tablebase file.

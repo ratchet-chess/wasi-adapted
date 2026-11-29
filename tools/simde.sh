@@ -41,7 +41,36 @@ case "$cmd" in
     mkdir -p shim
     for name in "$@"; do
       mkdir -p "shim/$(dirname "$name")"
-      printf '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "%s"\n' "$header" > "shim/$name"
+      {
+        printf '#define SIMDE_ENABLE_NATIVE_ALIASES\n#include "%s"\n' "$header"
+        case "$header" in
+          x86/ssse3.h | x86/sse4.1.h | x86/sse4.2.h | x86/avx*.h)
+            cat <<'EOF'
+/* SIMDe v0.8.2 has no Wasm SIMD128 lowering for _mm_maddubs_epi16 and scalarizes it lane-by-lane.
+ * Every u8 * i8 product fits in signed int16 ([-32640, 32385]), so pairwise saturating i16x8 add is bit-exact. */
+#if defined(__wasm_simd128__) && defined(SIMDE_WASM_SIMD128_NATIVE) && defined(_mm_maddubs_epi16)
+#ifndef UOW_SIMDE_MADDUBS_EPI16
+#define UOW_SIMDE_MADDUBS_EPI16
+#include <wasm_simd128.h>
+static __inline__ simde__m128i uow_simde_mm_maddubs_epi16(simde__m128i a, simde__m128i b) {
+  simde__m128i_private a_ = simde__m128i_to_private(a);
+  simde__m128i_private b_ = simde__m128i_to_private(b);
+  simde__m128i_private r_;
+  v128_t lo = wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(a_.wasm_v128), wasm_i16x8_extend_low_i8x16(b_.wasm_v128));
+  v128_t hi = wasm_i16x8_mul(wasm_u16x8_extend_high_u8x16(a_.wasm_v128), wasm_i16x8_extend_high_i8x16(b_.wasm_v128));
+  r_.wasm_v128 = wasm_i16x8_add_sat(
+    wasm_i16x8_shuffle(lo, hi, 0, 2, 4, 6, 8, 10, 12, 14),
+    wasm_i16x8_shuffle(lo, hi, 1, 3, 5, 7, 9, 11, 13, 15));
+  return simde__m128i_from_private(r_);
+}
+#endif
+#undef _mm_maddubs_epi16
+#define _mm_maddubs_epi16(a, b) uow_simde_mm_maddubs_epi16((a), (b))
+#endif
+EOF
+            ;;
+        esac
+      } > "shim/$name"
     done
     ;;
   *)
