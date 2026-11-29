@@ -1,5 +1,6 @@
-# Tucano 9.02, by Alcides Schulz. Its files state the GPL, version 3 or any later version. The repo tags 9.00 only:
-# the commit is "cleanup files", the last whose version string is 9.02, the version of TCEC Season 20 as 9.02_dev.
+# Tucano 9.02, by Alcides Schulz. Its files state the GPL, version 3 or any later version. The repo tags 9.00 only.
+# TCEC Season 20 League 4 (from 2020-12-02) played 9.02_dev; the version string 9.02 spans several commits, and this
+# is the last of them before the event began, "cleanup files" (2020-11-23). The next commit is 9.03.
 url=https://github.com/alcides-schulz/Tucano
 commit=10afd593cec2f134b26b3893b2e3f625028a09d3
 dir=src
