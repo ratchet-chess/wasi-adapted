@@ -1,0 +1,13 @@
+# Defenchess 2.3, by Can Cetin and Dogac Eldenk. Its files state the GPL, version 3 or any later version.
+# 2.3 has no tag. This is its last commit, which names itself "Defenchess 2.3 x64". TCEC Season 17 (January and
+# February 2020) played "2.3_dev"; the repo's one tree in that time is that of 2019-12-28 (794e634, pushed again as
+# e5aa4be). This commit adds two
+# fixes to it: a FEN whose move number is 0 no longer crashes it, and the main thread stops the helper threads when it
+# ends. On one thread, its search of a valid FEN is that tree's.
+url=https://github.com/cetincan0/Defenchess
+commit=7b7db9c430ae97eb9b8d0926f98d780acc468c38
+dir=src
+license=GPL-3.0-or-later
+module=defenchess.wasm
+compare=bench
+nodes=2696749

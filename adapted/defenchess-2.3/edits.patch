@@ -1,0 +1,213 @@
+diff --git a/movegen.h b/movegen.h
+index ea77aa0..8f75ed1 100644
+--- a/movegen.h
++++ b/movegen.h
+@@ -57,6 +57,12 @@ inline int score_capture_mvvlva(Position *p, Move move) {
+ 
+     // For a pawn capturing a queen, we get 1200 - 2
+     // For a queen capturing a pawn, we get 100 - 10 or something
++#ifdef __wasi__
++    // UCI over WASI: the table has no row for an empty target square, which an en passant capture and a quiet
++    // promotion have. The native build reads past the table there, into a row of the next table that the engine never
++    // sets, so it reads 0; a module's memory has other data there, and the module gives the native build's 0.
++    if (to_piece >= 12) return 0;
++#endif
+     return mvvlva_values[to_piece][from_piece];
+ }
+ 
+diff --git a/search.cpp b/search.cpp
+index 3108b2f..08f996a 100644
+--- a/search.cpp
++++ b/search.cpp
+@@ -47,6 +47,33 @@ volatile bool is_timeout = false,
+               is_searching = false,
+               is_pondering = false;
+ 
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether only a stop ends this search, a go infinite or a bare go, and whether its stop arrived
++static bool uci_wasi_infinite = false, uci_wasi_stopped = false;
++
++// UCI over WASI: what the UCI thread did for a stop and a ponderhit, for the input the helper heard
++static void uci_wasi_heard(int heard) {
++    if (heard & UCI_STOP) {
++        is_timeout = true;
++        is_pondering = false;
++        uci_wasi_stopped = true;
++    }
++    if (heard & UCI_PONDERHIT) {
++        is_pondering = false;
++    }
++}
++
++// UCI over WASI: where the search spun until the UCI thread ended pondering, it waits in the helper for a ponderhit
++// or a stop; an unbounded go that finished by itself waits there for its stop
++static void uci_wasi_wait() {
++    while (is_pondering || (uci_wasi_infinite && !uci_wasi_stopped)) {
++        uci_wasi_heard(uci_wait());
++    }
++}
++#endif
++
+ Move latest_pv, latest_ponder;
+ Move main_pv[MAX_PLY + 1];
+ std::set<Move> root_moves;
+@@ -175,6 +202,10 @@ void check_time(Position *p) {
+     --timer_count;
+ 
+     if (timer_count == 0) {
++#ifdef __wasi__
++        // UCI over WASI: the search runs on the UCI thread, so it hears its input here, beside its time check
++        uci_wasi_heard(uci_poll(uci_wasi_infinite || is_pondering));
++#endif
+         gettimeofday(&curr_time, nullptr);
+         if (time_passed() >= total_remaining && !is_pondering) {
+             is_timeout = true;
+@@ -759,6 +790,11 @@ void thread_think(SearchThread *my_thread, bool in_check) {
+ 
+ void think(Position *p, std::vector<std::string> word_list) {
+     init_time(p, word_list);
++#ifdef __wasi__
++    // the bench's searches have no go command, and are bounded by their depth
++    uci_wasi_infinite = !word_list.empty() && (word_list.size() == 1 || word_list[1] == "infinite");
++    uci_wasi_stopped = false;
++#endif
+ 
+     // Set the table generation
+     start_search();
+@@ -775,7 +811,11 @@ void think(Position *p, std::vector<std::string> word_list) {
+     if (wdl != SYZYGY_FAIL) {
+         // Return draws immediately
+         if (wdl == SYZYGY_DRAW) {
++#ifdef __wasi__
++            uci_wasi_wait();
++#else
+             while (is_pondering) {}
++#endif
+             std::cout << "info score cp 0" << std::endl;
+             std::cout << "bestmove " << move_to_str(p, tb_move) << std::endl;
+             return;
+@@ -790,12 +830,20 @@ void think(Position *p, std::vector<std::string> word_list) {
+             }
+         }
+         if (root_moves.size() == 1) {
++#ifdef __wasi__
++            uci_wasi_wait();
++#else
+             while (is_pondering) {}
++#endif
+             std::cout << "bestmove " << move_to_str(p, *root_moves.begin()) << std::endl;
+             return;
+         }
+         if (root_moves.size() == 0) {
++#ifdef __wasi__
++            uci_wasi_wait();
++#else
+             while (is_pondering) {}
++#endif
+             std::cout << "bestmove none" << std::endl;
+             return;
+         }
+@@ -803,6 +851,15 @@ void think(Position *p, std::vector<std::string> word_list) {
+ 
+     gettimeofday(&start_ts, nullptr);
+ 
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, so its one search thread, the main one, searches on the UCI thread
++    initialize_nodes();
++
++    is_searching = true;
++    thread_think(get_thread(0), in_check);
++
++    uci_wasi_wait();
++#else
+     std::thread *threads = new std::thread[num_threads];
+     initialize_nodes();
+ 
+@@ -820,6 +877,7 @@ void think(Position *p, std::vector<std::string> word_list) {
+ 
+     // If search is stopped for some reason while pondering, wait before printing best move
+     while (is_pondering) {}
++#endif
+ 
+     gettimeofday(&curr_time, nullptr);
+     std::cout << "info time " << time_passed() << std::endl;
+diff --git a/uci.cpp b/uci.cpp
+index f5577fe..97876b8 100644
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -34,6 +34,9 @@
+ #include "tt.h"
+ #include "tune.h"
+ #include "uci.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ using namespace std;
+ 
+@@ -84,8 +87,14 @@ bool word_equal(int index, string comparison_str) {
+ 
+ void uci() {
+     cout << "id name Defenchess 2.3 x64" << endl << "id author Can Cetin & Dogac Eldenk" << endl;
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++    cout << "option name Hash type spin default 16 min 1 max 1024" << endl;
++    cout << "option name Threads type spin default 1 min 1 max 1" << endl;
++#else
+     cout << "option name Hash type spin default 16 min 1 max 65536" << endl;
+     cout << "option name Threads type spin default 1 min 1 max " << MAX_THREADS << endl;
++#endif
+     cout << "option name SyzygyPath type string default <empty>" << endl;
+     cout << "option name MoveOverhead type spin default 100 min 0 max 5000" << endl;
+     cout << "option name Ponder type check default false" << endl;
+@@ -133,8 +142,13 @@ void isready() {
+ }
+ 
+ void go() {
++#ifdef __wasi__
++    // UCI over WASI: the search runs on the UCI thread, and polls the helper for its input
++    think(root_position, word_list);
++#else
+     std::thread think_thread(think, root_position, word_list);
+     think_thread.detach();
++#endif
+ }
+ 
+ void startpos() {
+@@ -216,12 +230,19 @@ void cmd_position() {
+ void option(string name, string value) {
+     if (name == "Hash") {
+         int mb = stoi(value);
++#ifdef __wasi__
++        mb = std::min(mb, 1024); // UCI over WASI: the Hash option's maximum
++#endif
+         if (!mb || more_than_one(uint64_t(mb))) {
+             cout << "info Hash value needs to be a power of 2!" << endl;
+         }
+         reset_tt(mb);
+     } else if (name == "Threads") {
++#ifdef __wasi__
++        reset_threads(1); // UCI over WASI: a module starts no thread
++#else
+         reset_threads(std::min(MAX_THREADS, std::max(1, stoi(value))));
++#endif
+     } else if (name == "SyzygyPath") {
+         init_syzygy(value);
+     } else if (name == "MoveOverhead") {
+@@ -308,8 +329,14 @@ void loop() {
+ #endif
+     root_position = start_pos();
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end; the end of input ends the engine
++    for (const char *line; (line = uci_getline()) != NULL;) {
++        in_str = line;
++#else
+     while (true) {
+         getline(cin, in_str);
++#endif
+         word_list = split_words(in_str);
+         if (word_list.size() > 0) {
+             run_command(word_list[0]);

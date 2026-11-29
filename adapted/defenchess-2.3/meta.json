@@ -1,0 +1,128 @@
+{
+  "name": "Defenchess",
+  "version": "2.3",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-04-19",
+  "year": 2020,
+  "originalAuthors": [
+    "Can Cetin",
+    "Dogac Eldenk"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Defenchess",
+  "blurb": "Defenchess 2.3 is the last version of Can Cetin and Dogac Eldenk's GPL-licensed C++11 UCI chess engine, which grew from their engine SCTR and won the Fourth Division of TCEC Season 11 at its debut in 2018. It pairs magic bitboards, lazy SMP and aspiration-window PVS with razoring, futility and null-move pruning with verification, ProbCut, singular and check extensions, move-count and SEE pruning and late-move reductions, with killer, counter-move and counter-move histories, and a hand-crafted tapered evaluation of mobility, pawn structure, passed pawns, threats and king safety, tuned by Texel's method. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 17 Qualification League (Defenchess 2.3_dev)",
+      "result": "1st (24 points; promoted)",
+      "date": "2020-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 17 League 2 (Defenchess 2.3_dev)",
+      "result": "2nd (22 points; promoted)",
+      "date": "2020-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 17 League 1 (Defenchess 2.3_dev)",
+      "result": "6th",
+      "date": "2020-02",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper, with the search on the UCI thread and Threads fixed to 1; its bench's node count equals the native build's with its -msse3 -mpopcnt on x86-64. Its capture ordering reads past a table for a move to an empty square, an en passant capture or a quiet promotion; the native build reads 0 there, and the module gives that 0. No Syzygy tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Plain magic bitboards for sliding attacks, with precomputed magic numbers."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with an aspiration window from depth 5 that widens by half on each fail."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "At depth 1, a static eval far below alpha drops into the quiescence search."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "Below depth 7, a static eval 80 centipawns per ply above beta returns at once."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Adaptive reduction by depth and eval margin, with a verification search from depth 10."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Captures that beat a raised beta in a reduced search cut the node."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Check Extensions",
+      "group": "Search",
+      "implementation": "Checks that SEE does not lose extend, and so does a hash move that a half-depth search of the others cannot match."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Move Count & SEE Pruning",
+      "group": "Search",
+      "implementation": "Late quiet moves at low depths are skipped by move count, and moves that lose material by SEE thresholds."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Logarithmic table reductions, less for killers and the counter move, adjusted by history."
+    },
+    {
+      "key": "Countermove_Heuristic",
+      "label": "Killers, Counter Moves & Histories",
+      "group": "Ordering",
+      "implementation": "Two killers, a counter move, a butterfly history and two plies of counter-move history; captures by MVV/LVA."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Three-entry 32-byte buckets with a 16-bit key, a generation and the static eval."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "A per-thread pawn table caches pawn structure and shelter scores."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Mobility, pawn structure, passed pawns, threats and king safety, tapered by phase and scaled in drawish endings."
+    },
+    {
+      "key": "Texel's_Tuning_Method",
+      "label": "Texel's Tuning",
+      "group": "Evaluation",
+      "implementation": "Evaluation weights tuned on game positions against a sigmoid of the result."
+    },
+    {
+      "key": "Lazy_SMP",
+      "label": "Lazy SMP (native)",
+      "group": "Search",
+      "implementation": "Threads search the same tree through a shared table natively; the module searches on one."
+    }
+  ]
+}
