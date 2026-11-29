@@ -1,0 +1,172 @@
+diff --git a/src/general/magic.cc b/src/general/magic.cc
+index 1d017af..9868032 100644
+--- a/src/general/magic.cc
++++ b/src/general/magic.cc
+@@ -27,7 +27,10 @@
+ #include "magic.h"
+ #include "bit_operations.h"
+ #include "types.h"
++#ifndef __wasi__
++// UCI over WASI: no x86 header; without BMI2 the magics use no intrinsic
+ #include <immintrin.h>
++#endif
+ #include <cassert>
+ #include <array>
+ 
+diff --git a/src/search.cc b/src/search.cc
+index 506b939..93d92f2 100644
+--- a/src/search.cc
++++ b/src/search.cc
+@@ -39,6 +39,11 @@
+ #include "general/magic.h"
+ #include "benchmark.h"
+ #include "search_thread.h"
++#ifdef __wasi__
++// UCI over WASI: the helper, and the go command's state, which uci.cc keeps
++#include "uci_wasi.h"
++extern bool uci_wasi_infinite, uci_wasi_stopped;
++#endif
+ #include <algorithm>
+ #include <cassert>
+ #include <iostream>
+@@ -164,6 +169,14 @@ inline bool finished(search::Thread &thread) {
+   if (thread.id == 0) {
+     if (skip_time_check <= 0) {
+       skip_time_check = 256;
++#ifdef __wasi__
++      // UCI over WASI: the main thread hears its input at its time check, through the helper, which answers isready
++      // itself. A stop ends the search as the UCI thread's end_search did.
++      if (uci_poll(uci_wasi_infinite) & UCI_STOP) {
++        uci_wasi_stopped = true;
++        end_time = now();
++      }
++#endif
+       return end_time <= now() || max_nodes < search::Threads.get_node_count()
+                                || search::Threads.end_search.load(std::memory_order_relaxed);
+     }
+diff --git a/src/transposition.cc b/src/transposition.cc
+index 3db4e0c..97e7889 100644
+--- a/src/transposition.cc
++++ b/src/transposition.cc
+@@ -76,6 +76,10 @@ void SetTableSize(const size_t MB) {
+ 
+   size -= size % 4;
+ 
++#ifdef __wasi__
++  // UCI over WASI: a module's memory never shrinks, so the old table is freed before a larger one is allocated
++  if (size > table.size()) std::vector<Entry>().swap(table);
++#endif
+   table.resize(size);
+   table_pv.resize(size_pvt);
+ }
+diff --git a/src/uci.cc b/src/uci.cc
+index 067bcf4..e83f9cc 100644
+--- a/src/uci.cc
++++ b/src/uci.cc
+@@ -40,6 +40,14 @@
+ #include <sstream>
+ #include <iostream>
+ #include <thread>
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether only a stop ends this search, go infinite
++bool uci_wasi_infinite = false;
++// UCI over WASI: whether a stop or a quit ended this search
++bool uci_wasi_stopped = false;
++#endif
+ 
+ namespace {
+ 
+@@ -64,8 +72,14 @@ const std::string kEngineNamePrefix = "id name ";
+ const std::string kEngineAuthorPrefix = "id author ";
+ const std::string kOk = "uciok";
+ const std::string kUCIHashOptionString =
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++    "option name Hash type spin default 32 min 1 max 1024"
++    "\noption name Threads type spin default 1 min 1 max 1"
++#else
+     "option name Hash type spin default 32 min 1 max 104576"
+     "\noption name Threads type spin default 1 min 1 max 256"
++#endif
+     "\noption name Contempt type spin default 0 min -100 max 100"
+ #ifndef TUNE
+     "\noption name Armageddon type check default false";
+@@ -122,6 +136,11 @@ void Go(Board *board, Timer timer) {
+     Milliseconds duration = Milliseconds(maxtime(time));
+     move = search::TimeSearch((*board), duration);
+   }
++#ifdef __wasi__
++  // UCI over WASI: a finished go infinite waits in the helper for its stop
++  while (uci_wasi_infinite && !uci_wasi_stopped)
++    if (uci_wait() & UCI_STOP) uci_wasi_stopped = true;
++#endif
+   std::cout << "bestmove " << parse::MoveToString(move) << std::endl;
+ }
+ 
+@@ -147,7 +166,14 @@ void Loop() {
+   Board board;
+   while (true) {
+     std::string in;
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end; the end of input ends the loop
++    const char *line = uci_getline();
++    if (line == NULL) break;
++    in = line;
++#else
+     std::getline(std::cin, in);
++#endif
+     std::vector<std::string> tokens = split(in, ' ');
+     unsigned int index = 0;
+     std::string command = tokens[index++];
+@@ -214,11 +240,17 @@ void Loop() {
+       if (Equals(command, "Hash")) {
+         index++;
+         int MB = atoi(tokens[index++].c_str());
++#ifdef __wasi__
++        if (MB > 1024) MB = 1024; // UCI over WASI: the Hash option's maximum
++#endif
+         table::SetTableSize(MB);
+       }
+       if (Equals(command, "Threads")) {
+         index++;
+         int num_threads = atoi(tokens[index++].c_str());
++#ifdef __wasi__
++        num_threads = 1; // UCI over WASI: a module starts no thread
++#endif
+         search::Threads.set_num_threads(num_threads);
+       }
+       if (Equals(command, "Contempt")) {
+@@ -306,6 +338,9 @@ void Loop() {
+     else if (Equals(command, "go")) {
+       search::end_search();
+       Timer timer;
++#ifdef __wasi__
++      uci_wasi_infinite = false;
++#endif
+       if (tokens.size() >= index+2) {
+         while (tokens.size() >= index+2) {
+           std::string arg = tokens[index++];
+@@ -338,12 +373,21 @@ void Loop() {
+       else if (tokens.size() == index+1 && Equals(tokens[index], "infinite")) {
+         std::string arg = tokens[index++];
+         timer.movetime = 24 * 60 * 60 * 1000;
++#ifdef __wasi__
++        uci_wasi_infinite = true;
++#endif
+       }
+       else{
+         timer.search_depth = 6;
+       }
++#ifdef __wasi__
++      // UCI over WASI: the search runs on the UCI thread, and polls the helper for its input
++      uci_wasi_stopped = false;
++      Go(&board, timer);
++#else
+       std::thread t(Go, &board, timer);
+       t.detach();
++#endif
+     }
+     else if (Equals(command, "see")) {
+       Move move = parse::StringToMove(tokens[index]);

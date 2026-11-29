@@ -1,0 +1,111 @@
+{
+  "name": "Winter",
+  "version": "0.7.4",
+  "historical": true,
+  "eval": "hybrid",
+  "date": "2019-10-28",
+  "year": 2019,
+  "originalAuthors": [
+    "Jonathan Rosenthal",
+    "Jonas Kuratli",
+    "Jonathan Maurer"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Winter",
+  "blurb": "Winter 0.7.4 is the October 2019 development version of Jonathan Rosenthal's GPL-licensed C++ UCI chess engine, begun in 2016 as an ETH Zurich group project, that took third place in the TCEC Season 17 qualification league. Built around machine learning with no library beyond the STL, it pairs fancy magic bitboards and PVS with static null-move and null-move pruning, late-move and futility pruning, singular extensions with a multi-cut, and table-driven late-move reductions, with move ordering from a trained logistic-regression classifier plus killer, counter-move, history and continuation histories, and an evaluation by a small float neural network over hand-crafted features that predicts win, draw and loss, with a contempt built on those probabilities. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 17 Qualification League (Winter 0.7.4)",
+      "result": "3rd (20/30; promoted to League 2)",
+      "date": "2020-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 17 League 2 (Winter 0.7.4)",
+      "result": "6th (15/30; promoted to League 1)",
+      "date": "2020-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 18 League 2 (Winter 0.7.5)",
+      "result": "3rd (12/18)",
+      "date": "2020-04",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its detached search thread, and Threads fixed to 1. Compared with the native build of the Makefile's SSE4.2 target without -Ofast over a position file, with std::stable_sort in both builds for that comparison, because std::sort orders equal move scores differently under libstdc++ and libc++; the released module keeps the engine's own std::sort. Its float net computes without contracted multiply-adds in both builds. Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Fancy Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for sliding attacks, with PEXT natively where BMI2 is present."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows that double until the score fits."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null-Move Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns at depths up to 5."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning with a reduction of 3 plus a fifth of the depth."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late Move & Futility Pruning",
+      "group": "Search",
+      "implementation": "Late quiet moves pruned by a depth table, and futility pruning by a tuned margin."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "The hash move is extended when it is singular, and a cut node returns when another move also holds beta."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A logarithmic table by node type, reduced by a third for captures and promotions."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE Pruning",
+      "group": "Search",
+      "implementation": "Losing captures pruned in the quiescence search by static exchange evaluation."
+    },
+    {
+      "key": "Automated_Tuning",
+      "label": "Learned Move Ordering",
+      "group": "Ordering",
+      "implementation": "A logistic-regression classifier, trained to predict a beta cutoff, scores every move."
+    },
+    {
+      "key": "History_Heuristic#Continuation_History",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Killer moves, counter-moves, and butterfly and continuation histories feed the classifier."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Buckets with generation and bound, and a separate table for PV nodes."
+    },
+    {
+      "key": "Neural_Networks",
+      "label": "Neural Network Evaluation",
+      "group": "Evaluation",
+      "implementation": "A small float network over hand-crafted features outputs win and win-or-draw probabilities."
+    }
+  ]
+}

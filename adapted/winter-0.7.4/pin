@@ -1,0 +1,12 @@
+# Winter 0.7.4, by Jonathan Rosenthal, with Jonas Kuratli and Jonathan Maurer. Its files state the GPL, version 3 or
+# any later version. Its small net is src/net_weights.h, in its own tree. The repo tags v0.7 only: the commit is "Max
+# static eval", the one commit whose version string is 0.7.4, the version of TCEC Season 17.
+url=https://github.com/rosenthj/Winter
+commit=3be2919220b23d2f0396fc5f120135c3704779e2
+license=GPL-3.0-or-later
+module=winter.wasm
+# It has no bench on its command line. Its move ordering sorts with std::sort, which orders equal scores differently
+# under libstdc++ and libc++, so the two builds are compared with std::stable_sort in both.
+compare=positions
+go="depth 12"
+gate=stable-sort.patch

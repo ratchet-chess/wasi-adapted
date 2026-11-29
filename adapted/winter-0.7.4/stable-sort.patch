@@ -1,0 +1,22 @@
+diff --git a/src/search.cc b/src/search.cc
+index 506b939..410aae2 100644
+--- a/src/search.cc
++++ b/src/search.cc
+@@ -209,7 +209,7 @@ void SortMoves(std::vector<Move> &moves, Board &board, const Move best_move) {
+   for (size_t i = 0; i < moves.size(); ++i) {
+     moves[i] |= (get_move_priority<Quiescent>(moves[i], board, best_move) << 16);
+   }
+-  std::sort(moves.begin(), moves.end(), Sorter());
++  std::stable_sort(moves.begin(), moves.end(), Sorter());
+   for (size_t i = 0; i < moves.size(); ++i) {
+     moves[i] &= 0xFFFFL;
+   }
+@@ -485,7 +485,7 @@ void SortMovesML(std::vector<Move> &moves, search::Thread &t, const Move best_mo
+     }
+   }
+ 
+-  std::sort(moves.begin(), moves.end(), Sorter());
++  std::stable_sort(moves.begin(), moves.end(), Sorter());
+   for (size_t i = 0; i < moves.size(); ++i) {
+     moves[i] &= 0xFFFFL;
+   }
