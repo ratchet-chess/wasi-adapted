@@ -1,0 +1,9 @@
+# Ethereal 10.85, by Andrew Grant. Its files state the GPL, version 3 or any later version. The commit that sets
+# VERSION_ID "10.85", the development build that won the Second and First Divisions of TCEC Season 13; its nearest
+# releases are V10.55 and V11.00.
+url=https://github.com/AndyGrant/Ethereal
+commit=89356596dd403aa59c80da7ddb891111fff7b1ce
+license=GPL-3.0-or-later
+module=ethereal.wasm
+compare=bench
+nodes=5823637

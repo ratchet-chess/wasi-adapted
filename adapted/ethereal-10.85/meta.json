@@ -1,0 +1,121 @@
+{
+  "name": "Ethereal",
+  "version": "10.85",
+  "historical": true,
+  "eval": "hce",
+  "date": "2018-08-17",
+  "year": 2018,
+  "originalAuthors": [
+    "Andrew Grant"
+  ],
+  "originalLanguage": "C",
+  "cpwPage": "Ethereal",
+  "blurb": "Ethereal 10.85 is an August 2018 development build of Andrew Grant's GPL-licensed C UCI chess engine, first released in 2016, the version that won the Second and the First Division of TCEC Season 13, after 10.81 had won its Third. It pairs magic bitboards, aspiration-window PVS, razoring, reverse futility, null-move and ProbCut pruning, internal iterative deepening, late-move, futility, counter-move, follow-up and SEE pruning, singular and check extensions and table-driven late-move reductions with killer, counter-move and continuation histories, and a hand-crafted tapered evaluation with a pawn-king hash table. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 13 Second Division",
+      "result": "1st (19.5/28; promoted)",
+      "date": "2018-08",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 13 First Division",
+      "result": "1st (19.5/28; promoted to Premier Division)",
+      "date": "2018-09",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread and Threads fixed to 1; its setjmp abort built on WebAssembly exception handling, which the module declares. Node counts equal the native popcnt build's, whose bench is the one the commit message states. It has no pondering. No Syzygy tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, with an optional BMI2 PEXT build natively."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows from depth 5."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "At depth 1, a static eval far below alpha drops into the quiescence search."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "Beta pruning: a static eval above beta by a depth-dependent margin returns."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning, skipped where the transposition table suggests it would fail."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Captures that hold a raised beta at a reduced depth cut the node."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "PV nodes from depth 3 with no table move search two plies shallower to find one."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Quiet Move Pruning",
+      "group": "Search",
+      "implementation": "Futility, late-move, counter-move and follow-up-move pruning of quiet moves."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE Pruning",
+      "group": "Search",
+      "implementation": "Moves losing material by a depth-scaled SEE margin are pruned."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "Singular extensions of the transposition table move from depth 10, and check extensions."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Table-driven reductions of quiet moves, adjusted for PV, improving, killers, counters and history."
+    },
+    {
+      "key": "History_Heuristic#Continuation_History",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Butterfly, counter-move and follow-up histories, with killer and counter moves."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Buckets with age, bounds and static evaluations."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn-King Table",
+      "group": "Tables",
+      "implementation": "A per-thread cache of pawn and king structure terms and passed pawns."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Hand-crafted terms for mobility, passed pawns, threats and king safety, tapered by phase and scaled in endgames."
+    }
+  ]
+}

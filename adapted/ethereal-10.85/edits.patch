@@ -1,0 +1,130 @@
+diff --git a/src/search.c b/src/search.c
+index ff84f87..18d1589 100644
+--- a/src/search.c
++++ b/src/search.c
+@@ -49,6 +49,17 @@ int LMRTable[64][64]; // Late Move Reductions, LMRTable[depth][played]
+ 
+ volatile int ABORT_SIGNAL; // Global ABORT flag for threads
+ 
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: the search runs on the UCI thread, so it hears its input here, beside the search's own time check,
++// from depth 2, so that a search has a best move. A stop ends the search as the UCI thread's stop did.
++static void pollInput(Thread *thread) {
++    if (thread->depth > 1 && (thread->nodes & 1023) == 1023)
++        if (uci_poll(thread->limits->limitedByNone) & UCI_STOP) ABORT_SIGNAL = 1;
++}
++#endif
++
+ pthread_mutex_t LOCK = PTHREAD_MUTEX_INITIALIZER; // Global LOCK for threads
+ 
+ void initSearch(){
+@@ -242,6 +253,9 @@ int search(Thread* thread, PVariation* pv, int alpha, int beta, int depth, int h
+         longjmp(thread->jbuffer, 1);
+ 
+     // Step 1B. Check to see if the master thread finished
++#ifdef __wasi__
++    pollInput(thread); // UCI over WASI: the input the UCI thread heard
++#endif
+     if (ABORT_SIGNAL) longjmp(thread->jbuffer, 1);
+ 
+     // Step 2. Check for early exit conditions. Don't take early exits in
+@@ -672,6 +686,9 @@ int qsearch(Thread* thread, PVariation* pv, int alpha, int beta, int height){
+         longjmp(thread->jbuffer, 1);
+ 
+     // Step 1B. Check to see if the master thread finished
++#ifdef __wasi__
++    pollInput(thread); // UCI over WASI: the input the UCI thread heard
++#endif
+     if (ABORT_SIGNAL) longjmp(thread->jbuffer, 1);
+ 
+     // Step 2. Draw Detection. Check for the fifty move rule,
+diff --git a/src/uci.c b/src/uci.c
+index f269efa..7b05ec4 100644
+--- a/src/uci.c
++++ b/src/uci.c
+@@ -18,6 +18,9 @@
+ 
+ #include <inttypes.h>
+ #include <pthread.h>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -94,8 +97,14 @@ int main(int argc, char **argv) {
+         if (stringEquals(str, "uci")){
+             printf("id name Ethereal " ETHEREAL_VERSION "\n");
+             printf("id author Andrew Grant\n");
++#ifdef __wasi__
++            // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++            printf("option name Hash type spin default 16 min 1 max 1024\n");
++            printf("option name Threads type spin default 1 min 1 max 1\n");
++#else
+             printf("option name Hash type spin default 16 min 1 max 65536\n");
+             printf("option name Threads type spin default 1 min 1 max 2048\n");
++#endif
+             printf("option name MoveOverhead type spin default 100 min 0 max 10000\n");
+             printf("option name SyzygyPath type string default <empty>\n");
+             printf("option name SyzygyProbeDepth type spin default 0 min 0 max 127\n");
+@@ -114,6 +123,9 @@ int main(int argc, char **argv) {
+ 
+             if (stringStartsWith(str, "setoption name Hash value ")){
+                 megabytes = atoi(str + strlen("setoption name Hash value "));
++#ifdef __wasi__
++                if (megabytes > 1024) megabytes = 1024; // UCI over WASI: the Hash option's maximum
++#endif
+                 initTT(megabytes);
+                 printf("info string set Hash to %dMB\n", megabytes);
+             }
+@@ -121,6 +133,9 @@ int main(int argc, char **argv) {
+             if (stringStartsWith(str, "setoption name Threads value ")){
+                 free(threads);
+                 nthreads = atoi(str + strlen("setoption name Threads value "));
++#ifdef __wasi__
++                nthreads = 1; // UCI over WASI: a module starts no thread
++#endif
+                 threads = createThreadPool(nthreads);
+                 printf("info string set Threads to %d\n", nthreads);
+             }
+@@ -155,12 +170,21 @@ int main(int argc, char **argv) {
+             strncpy(threadsgo.str, str, 512);
+             threadsgo.threads = threads;
+             threadsgo.board = &board;
++#ifdef __wasi__
++            // UCI over WASI: the search runs on the UCI thread, and polls the helper for its input
++            uciGo(&threadsgo);
++#else
+             pthread_create(&pthreadsgo, NULL, &uciGo, &threadsgo);
++#endif
+         }
+ 
+         else if (stringEquals(str, "stop")){
+             ABORT_SIGNAL = 1;
++#ifdef __wasi__
++            (void) pthreadsgo; // UCI over WASI: no search thread runs, and the search has ended
++#else
+             pthread_join(pthreadsgo, NULL);
++#endif
+         }
+ 
+         else if (stringEquals(str, "quit"))
+@@ -376,6 +400,16 @@ void getInput(char* str){
+ 
+     char* ptr;
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end. The end of input ends the
++    // engine, as a quit does.
++    const char *line = uci_getline();
++    if (line == NULL) exit(EXIT_SUCCESS);
++    strncpy(str, line, 8191);
++    str[8191] = '\0';
++    return;
++#endif
++
+     if (fgets(str, 8192, stdin) == NULL)
+         exit(EXIT_FAILURE);
+ 
