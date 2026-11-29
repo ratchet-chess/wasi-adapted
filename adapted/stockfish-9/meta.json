@@ -1,0 +1,114 @@
+{
+  "name": "Stockfish",
+  "version": "9",
+  "historical": true,
+  "eval": "hce",
+  "date": "2018-01-31",
+  "year": 2018,
+  "originalAuthors": [
+    "Tord Romstad",
+    "Marco Costalba",
+    "Joona Kiiski",
+    "Gary Linscott",
+    "Stockfish contributors"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "sf_9",
+  "cpwPage": "Stockfish",
+  "blurb": "Stockfish 9 is the January 2018 release of the open-source Stockfish chess engine, forked from Glaurung 2.1 in 2008 and developed through Fishtest distributed testing on lazy SMP. Its search orders moves by butterfly, capture and continuation histories, folds their stat score into late move reductions, and prunes by move count, continuation history, futility and SEE beside razoring, null move with verification, ProbCut and singular extensions; its tapered hand-written evaluation squares a king danger sum. Adapted to UCI over WASI from the pinned sf_9 commit.",
+  "results": [
+    {
+      "where": "TCEC Season 11 Superfinal (dev 100218)",
+      "result": "1st (59–41 vs Houdini 6.03)",
+      "date": "2018-04",
+      "kind": "match"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the main thread's search runs on the UCI thread and Threads is fixed to 1; node counts equal the native build's and the release's bench; a finished infinite or ponder search waits in the helper for its stop; no Syzygy tablebases (the module has no files); Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for slider attacks, the magics found at startup by a generator seeded per rank."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Null-window searches after the first move, re-searched with the full window when they beat alpha in a PV node."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "From depth 5, a root window of 18 either side of the previous score, widened by a quarter plus 5 on each fail."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Reduction grows linearly with depth, plus up to 3 plies for eval over beta; from depth 12 a verification search with null move barred for a span of plies."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A log(depth) times log(move number) table, then adjusted by cut node, TT capture, capture escapes, and the stat scores of both sides."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "From depth 8, a lower-bound TT move that the exclusion search shows to stand alone is extended a ply."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "From depth 5, good captures searched 4 plies shallower against beta plus 200 cut the node when they hold."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Below depth 4, a quiescence search under alpha minus a fixed margin of 600 returns its score."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Move Count Pruning",
+      "group": "Search",
+      "implementation": "Below depth 16, quiet moves past a move count set by depth and improving are skipped."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE Pruning",
+      "group": "Search",
+      "implementation": "Quiets below a SEE threshold falling with the square of the reduced depth are pruned, and captures below minus an endgame pawn per ply of depth."
+    },
+    {
+      "key": "History_Heuristic#Continuation_History",
+      "label": "Continuation History",
+      "group": "Ordering",
+      "implementation": "Piece-to histories of the moves one, two and four plies back order quiets and prune them at low depth."
+    },
+    {
+      "key": "History_Heuristic#Capture_History",
+      "label": "Capture History",
+      "group": "Ordering",
+      "implementation": "A history of moved piece, target square and captured piece type orders captures and ProbCut's captures."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Middlegame and endgame score pairs interpolated by a phase from non-pawn material, with endgame scale factors."
+    },
+    {
+      "key": "King_Safety#Attack_Units",
+      "label": "King Danger",
+      "group": "Evaluation",
+      "implementation": "A sum of attackers, weak king-ring squares, safe and unsafe checks and mobility, squared into a middlegame penalty, linear in the endgame."
+    }
+  ]
+}
