@@ -1,0 +1,10 @@
+# Stockfish 3, by Tord Romstad, Marco Costalba and Joona Kiiski. Its files name the GNU General Public License,
+# version 3 or any later version.
+url=https://github.com/official-stockfish/Stockfish
+commit=aa2368a6878a867fe63247ee2adf2fde3dfe22be
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+# Its bench searches 16 positions to depth 12 on one thread, and reads no input.
+compare=bench
+nodes=4176431

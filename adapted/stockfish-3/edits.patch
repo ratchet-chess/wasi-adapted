@@ -1,0 +1,209 @@
+--- a/misc.cpp
++++ b/misc.cpp
+@@ -184,7 +184,9 @@
+   return s.dwNumberOfProcessors;
+ #else
+ 
+-#  if defined(_SC_NPROCESSORS_ONLN)
++#  if defined(__wasi__)
++  return 1; // UCI over WASI: a module has one thread, so the Threads default is 1
++#  elif defined(_SC_NPROCESSORS_ONLN)
+   return sysconf(_SC_NPROCESSORS_ONLN);
+ #  elif defined(__hpux)
+   struct pst_dynamic psd;
+--- a/search.cpp
++++ b/search.cpp
+@@ -50,6 +50,10 @@
+ using Eval::evaluate;
+ using namespace Search;
+ 
++#ifdef __wasi__
++void check_time();
++#endif
++
+ namespace {
+ 
+   // Set to true to force running with one thread. Used for debugging
+@@ -58,6 +62,11 @@
+   // This is the minimum interval in msec between two check_time() calls
+   const int TimerResolution = 5;
+ 
++#ifdef __wasi__
++  // UCI over WASI: the nodes since the search last read its input and checked its time
++  int NodesSincePoll;
++#endif
++
+   // Different node types, used as template parameter
+   enum NodeType { Root, PV, NonPV, SplitPointRoot, SplitPointPV, SplitPointNonPV };
+ 
+@@ -272,7 +281,12 @@
+   if (!Signals.stop && (Limits.ponder || Limits.infinite))
+   {
+       Signals.stopOnPonderhit = true;
++#ifdef __wasi__ // UCI over WASI: no other thread can set the stop, so wait on input
++      while (!Signals.stop)
++          UCI::wait();
++#else
+       RootPos.this_thread()->wait_for(Signals.stop);
++#endif
+   }
+ 
+   // Best move could be MOVE_NONE when searching on a stalemate position
+@@ -531,6 +545,17 @@
+     if (PvNode && thisThread->maxPly < ss->ply)
+         thisThread->maxPly = ss->ply;
+ 
++#ifdef __wasi__
++    // UCI over WASI: there is no timer thread and no UCI thread beside the search, so every 1024 nodes the search
++    // reads its input and does the timer's check of its time
++    if (++NodesSincePoll >= 1024)
++    {
++        NodesSincePoll = 0;
++        UCI::poll();
++        check_time();
++    }
++#endif
++
+     if (!RootNode)
+     {
+         // Step 2. Check for aborted search and immediate draw
+--- a/thread.cpp
++++ b/thread.cpp
+@@ -51,6 +51,10 @@
+   activePosition = NULL;
+   idx = Threads.size();
+ 
++#ifdef __wasi__
++  // UCI over WASI: a module starts no thread; the UCI thread runs the search, and the search checks its time
++  return;
++#endif
+   if (!thread_create(handle, start_routine, this))
+   {
+       std::cerr << "Failed to create thread number " << idx << std::endl;
+@@ -64,6 +68,9 @@
+ Thread::~Thread() {
+ 
+   exit = true; // Search must be already finished
++#ifdef __wasi__
++  return; // UCI over WASI: no thread was started
++#endif
+   notify_one();
+   thread_join(handle); // Wait for thread termination
+ }
+@@ -347,6 +354,10 @@
+ 
+ void ThreadPool::wait_for_think_finished() {
+ 
++#ifdef __wasi__
++  return; // UCI over WASI: the search ran to its end inside start_thinking()
++#endif
++
+   MainThread* t = main_thread();
+   t->mutex.lock();
+   while (t->thinking) sleepCondition.wait(t->mutex);
+@@ -376,6 +387,13 @@
+           || std::count(searchMoves.begin(), searchMoves.end(), ml.move()))
+           RootMoves.push_back(RootMove(ml.move()));
+ 
++#ifdef __wasi__
++  // UCI over WASI: the UCI thread runs the search, as MainThread::idle_loop() does
++  main_thread()->thinking = main_thread()->searching = true;
++  Search::think();
++  main_thread()->thinking = main_thread()->searching = false;
++  return;
++#endif
+   main_thread()->thinking = true;
+   main_thread()->notify_one(); // Starts main thread
+ }
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -28,6 +28,9 @@
+ #include "search.h"
+ #include "thread.h"
+ #include "ucioption.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ using namespace std;
+ 
+@@ -59,8 +62,16 @@
+   string token, cmd = args;
+ 
+   do {
++#ifdef __wasi__ // UCI over WASI: the helper owns stdin, so cin is never read
++      if (args.empty())
++      {
++          const char* line = uci_getline();
++          cmd = line ? line : "quit";
++      }
++#else
+       if (args.empty() && !getline(cin, cmd)) // Block here waiting for input
+           cmd = "quit";
++#endif
+ 
+       istringstream is(cmd);
+ 
+@@ -120,6 +131,27 @@
+ }
+ 
+ 
++#ifdef __wasi__
++namespace {
++
++  // UCI over WASI: what UCI::loop does for the same commands
++  void heard(int h) {
++
++    if ((h & UCI_STOP) || ((h & UCI_PONDERHIT) && Search::Signals.stopOnPonderhit))
++        Search::Signals.stop = true;
++    else if (h & UCI_PONDERHIT)
++        Search::Limits.ponder = false;
++  }
++}
++
++/// UCI::poll() handles the input that waits now; the search calls it every so many nodes.
++/// UCI::wait() waits for input where the search waited for another thread's stop.
++
++void UCI::poll() { heard(uci_poll(Search::Limits.infinite || Search::Limits.ponder)); }
++void UCI::wait() { heard(uci_wait()); }
++#endif
++
++
+ namespace {
+ 
+   // set_position() is called when engine receives the "position" UCI command.
+--- a/ucioption.cpp
++++ b/ucioption.cpp
+@@ -74,9 +74,19 @@
+   o["Cowardice"]                   = Option(100, 0, 200, on_eval);
+   o["Min Split Depth"]             = Option(msd, 4, 12, on_threads);
+   o["Max Threads per Split Point"] = Option(5, 4, 8, on_threads);
++#ifdef __wasi__
++  // UCI over WASI: a module has one thread
++  o["Threads"]                     = Option(1, 1, 1, on_threads);
++#else
+   o["Threads"]                     = Option(cpus, 1, MAX_THREADS, on_threads);
++#endif
+   o["Use Sleeping Threads"]        = Option(false);
++#ifdef __wasi__
++  // UCI over WASI: a module has a 32-bit address space
++  o["Hash"]                        = Option(32, 1, 1024, on_hash_size);
++#else
+   o["Hash"]                        = Option(32, 1, 8192, on_hash_size);
++#endif
+   o["Clear Hash"]                  = Option(on_clear_hash);
+   o["Ponder"]                      = Option(true);
+   o["OwnBook"]                     = Option(false);
+--- a/ucioption.h
++++ b/ucioption.h
+@@ -61,6 +61,10 @@
+ 
+ void init(OptionsMap&);
+ void loop(const std::string&);
++#ifdef __wasi__ // UCI over WASI: the search runs on the UCI thread and hears input through these
++void poll();
++void wait();
++#endif
+ 
+ } // namespace UCI
+ 
