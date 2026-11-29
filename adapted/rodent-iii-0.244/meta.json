@@ -1,0 +1,110 @@
+{
+  "name": "Rodent III",
+  "version": "0.244",
+  "historical": true,
+  "eval": "hce",
+  "date": "2018-04-15",
+  "year": 2018,
+  "originalAuthors": [
+    "Pawel Koziol",
+    "Pablo Vazquez"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Rodent",
+  "blurb": "Rodent III 0.244 is the April 2018 development version of Pawel Koziol's GPL-licensed C++14 UCI chess engine, a rewrite descended from Pablo Vazquez's Sungorus 1.4, that took third place in its TCEC division that month. Built for tunability and personalities, it pairs magic bitboards, Senpai-style widening aspiration windows over fail-soft PVS, static null-move, null-move, razoring, futility and late-move pruning, Senpai-style singular extensions and table-driven late-move reductions with killer, counter-move and history ordering, and a hand-crafted tapered evaluation of material imbalance, mobility, king attack and shelter, passed pawns, outposts and threats, with an opening book compiled in. Adapted to UCI over WASI with its own single-threaded build, its search's input check on the poll helper.",
+  "results": [
+    {
+      "where": "TCEC Season 12 Fourth Division (Rodent III 0.244)",
+      "result": "3rd (18/28)",
+      "date": "2018-04",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build of the engine's own NO_THREADS configuration, its node check hearing the input through the C poll helper. Compared with the native threaded popcnt build over a position file, because its bench is a UCI command. The internal opening book is compiled in; a module has no folder of books or personality files. Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Pradu Kannan's magic move generator for sliding attacks."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Fail-soft PVS, with aspiration windows from depth 7 that double until the score fits, after Senpai 1.0."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null-Move Pruning",
+      "group": "Search",
+      "implementation": "A static eval far above beta returns at depths up to 3."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A depth-scaled reduction, a verification search, and the refuting capture's piece moved first."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides nodes far below alpha up to depth 4, after Toga II 3.0."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility & Late Move Pruning",
+      "group": "Search",
+      "implementation": "Futility pruning of quiet moves up to depth 6, and late quiet moves pruned at low depths."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search finds a move to try first where the hash table has none."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Other Extensions",
+      "group": "Search",
+      "implementation": "Senpai-style singular extensions of the hash move, with check, recapture and pawn-to-seventh extensions."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A logarithmic table, less in PV nodes and more for a bad history; bad captures are reduced a little."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "Killers, Counter-Moves & History",
+      "group": "Ordering",
+      "implementation": "Two killers, a counter-move table and a history table, with SEE-losing captures tried late."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Buckets of four entries with age, bounds and depth, from Sungorus."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "A per-engine cache of pawn structure, shelter and storm terms."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Tuned midgame and endgame terms for material imbalance, mobility, king attack, passers, outposts and threats."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety",
+      "group": "Evaluation",
+      "implementation": "Attacks on the king's zone weighed by a table, with pawn shelter and pawn storm terms."
+    }
+  ]
+}

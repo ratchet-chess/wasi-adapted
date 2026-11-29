@@ -1,0 +1,12 @@
+# Rodent III 0.244, by Pawel Koziol, derived from Sungorus 1.4 by Pablo Vazquez. Its files state the GPL, version 3
+# or any later version. The repo has no tags: the commit is "0.244: better tuner", the one commit whose version
+# string is 0.244.
+url=https://github.com/nescitus/Rodent_III
+commit=4ef9cf09ce1caf6f8cc7a1f95204f940fb6cdd22
+dir=sources
+license=GPL-3.0-or-later
+module=rodent.wasm
+# Its bench is a UCI command, with no command line to start it. The positions are none of its compiled-in book's,
+# which answers without a search, and so is the start position, which the checker's searches use.
+compare=positions
+go="depth 12"

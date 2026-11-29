@@ -1,0 +1,193 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index b508665..10f9f1a 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -16,6 +16,11 @@ If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+ #include "rodent.h"
++#ifdef __wasi__
++// UCI over WASI: the helper, and the go command's state, which uci.cpp keeps
++#include "uci_wasi.h"
++extern bool uciWasiInfinite, uciWasiStopped;
++#endif
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -910,6 +915,17 @@ void cEngine::DisplayPv(int multipv, int score, int *pv) {
+ 
+ void CheckTimeout() {
+ 
++#ifdef __wasi__
++    // UCI over WASI: the search hears its input through the helper, which answers isready itself. A stop or a quit
++    // ends the search; a quit then waits for the UCI loop, which ends the engine after the bestmove.
++    int heard = uci_poll(Glob.pondering || uciWasiInfinite);
++    if (heard & UCI_STOP) {
++        Glob.abort_search = true;
++        uciWasiStopped = true;
++    }
++    if (heard & UCI_PONDERHIT)
++        Glob.pondering = false;
++#else
+     char command[80];
+ 
+     if (InputAvailable()) {
+@@ -927,6 +943,7 @@ void CheckTimeout() {
+         else if (strcmp(command, "ponderhit") == 0)
+             Glob.pondering = false;
+     }
++#endif
+ 
+     if (!Glob.pondering && cEngine::msMoveTime >= 0 && GetMS() - cEngine::msStartTime >= cEngine::msMoveTime)
+         Glob.abort_search = true;
+diff --git a/src/uci.cpp b/src/uci.cpp
+index 914bd4d..2721d91 100644
+--- a/src/uci.cpp
++++ b/src/uci.cpp
+@@ -32,14 +32,40 @@ If not, see <http://www.gnu.org/licenses/>.
+     #include <unistd.h>
+ #endif
+ 
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether only a stop ends this search: a go with no clock, movetime, depth or nodes
++bool uciWasiInfinite = false;
++// UCI over WASI: whether a stop or a quit ended this search
++bool uciWasiStopped = false;
++
++// UCI over WASI: a search that only a stop ends, or that still ponders, waits in the helper before its bestmove
++static void UciWasiWait() {
++    while (!uciWasiStopped && (uciWasiInfinite || Glob.pondering)) {
++        int heard = uci_wait();
++        if (heard & UCI_STOP) uciWasiStopped = true;
++        if (heard & UCI_PONDERHIT) Glob.pondering = false;
++    }
++}
++#endif
++
+ void ReadLine(char *str, int n) {
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end
++    const char *line = uci_getline();
++    if (line == NULL)
++        exit(0);
++    snprintf(str, n, "%s", line);
++#else
+     char *ptr;
+ 
+     if (fgets(str, n, stdin) == NULL)
+         exit(0);
+     if ((ptr = strchr(str, '\n')) != NULL)
+         *ptr = '\0';
++#endif
+ }
+ 
+ const char *ParseToken(const char *string, char *token) {
+@@ -184,6 +210,9 @@ void ExtractMove(int *pv) {
+ 
+     char bestmove_str[6], ponder_str[6];
+ 
++#ifdef __wasi__
++    UciWasiWait(); // UCI over WASI: an unbounded search's bestmove waits for its stop
++#endif
+     MoveToStr(pv[0], bestmove_str);
+     if (pv[1]) {
+         MoveToStr(pv[1], ponder_str);
+@@ -292,6 +321,11 @@ void ParseGo(POS *p, const char *ptr) {
+         int inc  = p->mSide == WC ? winc  : binc;
+         cEngine::SetMoveTime(base, inc, movestogo);
+     }
++#ifdef __wasi__
++    // UCI over WASI: no clock, movetime, depth or nodes leaves the search unbounded
++    uciWasiInfinite = !strict_time && cEngine::msMoveTime < 0;
++    uciWasiStopped = false;
++#endif
+ 
+     // set global variables
+ 
+@@ -319,6 +353,9 @@ void ParseGo(POS *p, const char *ptr) {
+         }
+ 
+         if (pvb) {
++#ifdef __wasi__
++            UciWasiWait(); // UCI over WASI: a book move to an unbounded go waits for its stop too
++#endif
+             printf("bestmove %s\n", MoveToStr(pvb));
+             return;
+         }
+diff --git a/src/uci_options.cpp b/src/uci_options.cpp
+index 4c0913e..690836d 100644
+--- a/src/uci_options.cpp
++++ b/src/uci_options.cpp
+@@ -39,7 +39,12 @@ void PrintSingleOption(int ind) {
+ void PrintUciOptions() {
+ 
+ 	printf("option name Clear Hash type button\n");
++#ifdef __wasi__
++    // UCI over WASI: a module allocates at most what a browser grants
++    printf("option name Hash type spin default 16 min 1 max 1024\n");
++#else
+     printf("option name Hash type spin default 16 min 1 max 4096\n");
++#endif
+ #ifdef USE_THREADS
+     printf("option name Threads type spin default %d min 1 max %d\n", Glob.thread_no, MAX_THREADS);
+ #endif
+@@ -172,7 +177,11 @@ void ParseSetoption(const char *ptr) {
+     printf_debug("setoption name: '%s' value: '%s'\n", name, value );
+ 
+     if (strcmp(name, "hash") == 0)                                           {
++#ifdef __wasi__
++        Trans.AllocTrans(Min(atoi(value), 1024)); // UCI over WASI: the Hash option's maximum
++#else
+         Trans.AllocTrans(atoi(value));
++#endif
+ #ifdef USE_THREADS
+     } else if (strcmp(name, "threads") == 0)                                 {
+         Glob.thread_no = (atoi(value));
+diff --git a/src/util.cpp b/src/util.cpp
+index 5d44ae3..1a2704c 100644
+--- a/src/util.cpp
++++ b/src/util.cpp
+@@ -23,8 +23,11 @@ If not, see <http://www.gnu.org/licenses/>.
+ #else
+     #include <unistd.h>
+     #include <sys/time.h>
++#ifndef __wasi__
++    // UCI over WASI: WASI has no wordexp
+     #include <wordexp.h>
+ #endif
++#endif
+ 
+ #include "rodent.h"
+ 
+@@ -241,6 +244,11 @@ void PrintOverrides() {
+         printf("info string override for personalities path: '%s'\n", ptr);
+ }
+ bool ChDirEnv(const char *env_name) {
++#ifdef __wasi__
++    // UCI over WASI: a module has no folders of books or personalities, and no wordexp to expand their names
++    (void)env_name;
++    return false;
++#else
+     char *env_path;
+     env_path = getenv(env_name);
+     if (env_path == NULL) return false;
+@@ -264,10 +272,16 @@ bool ChDirEnv(const char *env_name) {
+     wordfree(&p);
+ 
+     return result;
++#endif
+ }
+ // constexpr for detecting relative paths
+ constexpr bool relative = _BOOKSPATH[0] != '/' || _PERSONALITIESPATH[0] != '/';
+ bool ChDir(const char *new_path) {
++#ifdef __wasi__
++    // UCI over WASI: a module has no folders of books or personalities, and no /proc/self/exe to find them from
++    (void)new_path;
++    return false;
++#endif
+     if (relative) {
+         char exe_path[1024];
+ 
