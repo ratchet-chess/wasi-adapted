@@ -41,7 +41,7 @@ index b508665..10f9f1a 100644
      if (!Glob.pondering && cEngine::msMoveTime >= 0 && GetMS() - cEngine::msStartTime >= cEngine::msMoveTime)
          Glob.abort_search = true;
 diff --git a/src/uci.cpp b/src/uci.cpp
-index 914bd4d..2721d91 100644
+index 914bd4d..e253f75 100644
 --- a/src/uci.cpp
 +++ b/src/uci.cpp
 @@ -32,14 +32,40 @@ If not, see <http://www.gnu.org/licenses/>.
@@ -117,6 +117,18 @@ index 914bd4d..2721d91 100644
              printf("bestmove %s\n", MoveToStr(pvb));
              return;
          }
+@@ -422,6 +459,11 @@ void cEngine::Bench(int depth) {
+     Glob.abort_search = false;
+     msStartTime = GetMS();
+     msSearchDepth = depth;
++#ifdef __wasi__
++    // UCI over WASI: the NO_THREADS build checks the clock at its node check, and the bench sets no time, so it ran
++    // to whatever the last go left; the threaded build's bench has no time limit, and so has the module's
++    msMoveTime = -1;
++#endif
+ 
+     // search each position to desired depth
+ 
 diff --git a/src/uci_options.cpp b/src/uci_options.cpp
 index 4c0913e..690836d 100644
 --- a/src/uci_options.cpp
