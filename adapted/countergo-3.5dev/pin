@@ -1,0 +1,14 @@
+# Counter 3.5dev (CounterGo), by Vadim Chizhov. Its counter/main.go states the GNU General Public License, version 3
+# or any later version, and its LICENSE is the version 3 text.
+# The commit is the last one before the TCEC Season 18 Qualification League began on 2020-05-03, which Counter
+# 3.5dev won; its build.sh names 3.5dev. The release, tag v3.5, came on 2020-05-10 and changes the time manager.
+url=https://github.com/ChizhovVadim/CounterGo
+commit=07dd9c8bbc4b42d2d9de27a77360bc6492a32b59
+license=GPL-3.0-or-later
+module=countergo.wasm
+# It has no bench.
+compare=positions
+go="depth 10"
+# It parses a go's depth and acts on none: a go with no clock gets a deadline of a millisecond, so no search repeats.
+# The gate ends a search with a depth at that depth, with no deadline.
+gate=depth.patch

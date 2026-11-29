@@ -1,0 +1,110 @@
+{
+  "name": "Counter",
+  "version": "3.5dev",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-04-30",
+  "year": 2020,
+  "originalAuthors": [
+    "Vadim Chizhov"
+  ],
+  "originalLanguage": "Go",
+  "originalLicenseNote": "Its counter/main.go grants the GPL, version 3 or any later version, and its LICENSE is the version 3 text.",
+    "cpwPage": "Counter",
+  "blurb": "Counter 3.5dev is the April 2020 development build of Vadim Chizhov's GPL-licensed Go UCI chess engine, CounterGo, the 2017 Go port of his C# engine Counter of 2007. It pairs plain magic bitboards with an aspiration-window principal variation search: mate distance, reverse futility, null-move, futility and late-move pruning, singular and check extensions and late-move reductions, ordered by the table's move, MVV-LVA, killers, a counter move and history, over a tapered hand-crafted evaluation tuned with Texel's method. Adapted to UCI over WASI with its UCI loop and search on the Go poll helper's goroutine.",
+  "results": [
+    {
+      "where": "TCEC Season 18 Qualification League",
+      "result": "1st (12/22; promoted to the Third Division)",
+      "date": "2020-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 Go build on the Go poll helper, with the UCI loop and the search on one goroutine and Threads fixed to 1 by the runtime's one CPU; the search polls the helper and yields at its own check every 256 nodes, so its deadline timer runs, from its first depth's first move. It acts on no go depth or nodes: a go by depth or nodes, with no clock or movetime, ends after a millisecond, as natively, so a host that searches it by depth or nodes gets a move from at most a few plies. It has no bench, so it is compared with the native build over a position file at depth 10, both builds with a gate that ends a search with a depth at that depth. Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards#Plain",
+      "label": "Plain Magic Bitboards",
+      "group": "Board",
+      "implementation": "Plain magic bitboards for sliding attacks, one fixed shift for each piece."
+    },
+    {
+      "key": "Zobrist_Hashing",
+      "label": "Zobrist Hashing",
+      "group": "Board",
+      "implementation": "Keys from Go's math/rand with a fixed seed of 0."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "From depth 5, two tries at a 25 cp window that doubles on the side that fails, then a full window."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "A node whose bounds no mate from here can improve returns at once."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "At depth 1, a lazy eval a pawn above beta returns beta."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A null move reduced by 4 plus a sixth of the depth, tried only when the eval after it still holds beta, and not in a side's late endgame."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "In PV nodes from depth 6, the table move is extended when every other move fails below half a pawn under its score, at five plies less."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Check Extensions",
+      "group": "Search",
+      "implementation": "A move that gives check is searched one ply deeper."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "From depth 3 down, a quiet move is skipped when the lazy eval plus a pawn per ply stays at or below alpha."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late Move Pruning",
+      "group": "Search",
+      "implementation": "At depth 2 and below, quiet moves after the first 9 plus 3 per ply are skipped."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Quiet moves outside the killers and the counter move are reduced from depth 3 by a logarithmic table of depth and move count, one ply less in PV nodes."
+    },
+    {
+      "key": "Countermove_Heuristic",
+      "label": "Killers, Counter Move and History",
+      "group": "Ordering",
+      "implementation": "The table's move, captures that pass SEE by MVV-LVA, two killers, a counter move to the last move, then quiet moves and losing captures by history."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Captures that pass SEE, or that threaten, with a delta margin of two pawns; every move when in check."
+    },
+    {
+      "key": "Texel's_Tuning_Method",
+      "label": "Tuned Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "A tapered evaluation of material, mobility, king zone attacks, king shelter and passed pawns, its weights tuned with Texel's method."
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+diff --git a/engine/engine.go b/engine/engine.go
+index 6537406..992e2b2 100644
+--- a/engine/engine.go
++++ b/engine/engine.go
+@@ -77,7 +77,8 @@ type TransTable interface {
+ func NewEngine(evalBuilder func() Evaluator, versionName string) *Engine {
+ 	var numCPUs = runtime.NumCPU()
+ 	return &Engine{
+-		Hash:               IntUciOption{Name: "Hash", Value: 16, Min: 4, Max: 1 << 16},
++		// UCI over WASI: Hash's maximum is 1024 MB on wasip1 (uci_wasi_wasip1.go)
++		Hash:               IntUciOption{Name: "Hash", Value: 16, Min: 4, Max: maxHashMB},
+ 		Threads:            IntUciOption{Name: "Threads", Value: 1, Min: 1, Max: numCPUs},
+ 		ExperimentSettings: BoolUciOption{Name: "ExperimentSettings", Value: false},
+ 		evalBuilder:        evalBuilder,
+diff --git a/engine/search.go b/engine/search.go
+index 87a707b..182f75f 100644
+--- a/engine/search.go
++++ b/engine/search.go
+@@ -465,6 +465,10 @@ func (t *thread) quiescence(alpha, beta, depth, height int) int {
+ 
+ func (t *thread) incNodes() {
+ 	t.nodes++
++	// UCI over WASI: on wasip1 the search's periodic check hears the input that waits (uci_wasi_wasip1.go)
++	if (t.nodes & 255) == 0 {
++		pollInput(t.engine)
++	}
+ 	if (t.nodes&255) == 0 && isDone(t.engine.done) {
+ 		panic(errSearchTimeout)
+ 	}
+diff --git a/engine/uci_wasi_other.go b/engine/uci_wasi_other.go
+new file mode 100644
+index 0000000..28059a3
+--- /dev/null
++++ b/engine/uci_wasi_other.go
+@@ -0,0 +1,9 @@
++//go:build !wasip1
++
++// UCI over WASI: the native forms of the calls uci_wasi_wasip1.go makes on wasip1.
++
++package engine
++
++const maxHashMB = 1 << 16
++
++func pollInput(e *Engine) {}
+diff --git a/engine/uci_wasi_wasip1.go b/engine/uci_wasi_wasip1.go
+new file mode 100644
+index 0000000..01f291f
+--- /dev/null
++++ b/engine/uci_wasi_wasip1.go
+@@ -0,0 +1,24 @@
++//go:build wasip1
++
++// UCI over WASI: Counter's engine side of the poll helper. A wasip1 build has one thread and no preemption, so a
++// context's deadline timer runs only when the search yields.
++
++package engine
++
++import "runtime"
++
++// Hash's maximum: a module's memory is a 32-bit address space.
++const maxHashMB = 1024
++
++// PollInput is set by the UCI loop for a search: it reads the input that waits and acts on a stop.
++var PollInput func()
++
++// pollInput runs at the search's own check every 256 nodes. It hears the input once the search has a move from its
++// first depth, because at the end of input the helper reports a stop on the first poll of an unbounded search. Then
++// it yields, so the timer of a movetime or clock search can run.
++func pollInput(e *Engine) {
++	if PollInput != nil && e.mainLine.depth > 0 {
++		PollInput()
++	}
++	runtime.Gosched()
++}
+diff --git a/uci/uci_wasi_other.go b/uci/uci_wasi_other.go
+new file mode 100644
+index 0000000..d9516cb
+--- /dev/null
++++ b/uci/uci_wasi_other.go
+@@ -0,0 +1,13 @@
++//go:build !wasip1
++
++// UCI over WASI: the native forms of the calls uci_wasi_wasip1.go makes on wasip1.
++
++package uci
++
++import "github.com/ChizhovVadim/CounterGo/common"
++
++func (uci *uciProtocol) runOnHelper() bool { return false }
++
++func (uci *uciProtocol) startSearch(_ common.LimitsType, search func()) {
++	go search()
++}
+diff --git a/uci/uci_wasi_wasip1.go b/uci/uci_wasi_wasip1.go
+new file mode 100644
+index 0000000..fb0cc28
+--- /dev/null
++++ b/uci/uci_wasi_wasip1.go
+@@ -0,0 +1,42 @@
++//go:build wasip1
++
++// UCI over WASI: Counter's UCI side of the poll helper (internal/uciwasi). A wasip1 build has one thread, and a read
++// of stdin blocks the whole module, so the UCI loop reads its lines through the helper and runs the search on its own
++// goroutine; the search hears its input at its own periodic check (engine.PollInput).
++
++package uci
++
++import (
++	"github.com/ChizhovVadim/CounterGo/common"
++	"github.com/ChizhovVadim/CounterGo/engine"
++	"github.com/ChizhovVadim/CounterGo/internal/uciwasi"
++)
++
++// runOnHelper is the native loop over the helper's lines. At the end of input the module ends, as the native loop
++// does.
++func (uci *uciProtocol) runOnHelper() bool {
++	for line, ok := uciwasi.Getline(); ok; line, ok = uciwasi.Getline() {
++		if line == "quit" {
++			break
++		}
++		var err = uci.handle(line)
++		if err != nil {
++			debugUci(err.Error())
++		}
++	}
++	return true
++}
++
++// startSearch runs the search on this goroutine. A go infinite is unbounded, and so is a go with no clock and no
++// movetime, the limits the engine acts on.
++func (uci *uciProtocol) startSearch(limits common.LimitsType, search func()) {
++	var unbounded = limits.Infinite ||
++		(limits.WhiteTime == 0 && limits.BlackTime == 0 && limits.MoveTime == 0)
++	engine.PollInput = func() {
++		if uciwasi.Poll(unbounded)&uciwasi.Stop != 0 {
++			uci.stopCommand()
++		}
++	}
++	search()
++	engine.PollInput = nil
++}
+diff --git a/uci/uciprotocol.go b/uci/uciprotocol.go
+index 9ddcf56..09bf47a 100644
+--- a/uci/uciprotocol.go
++++ b/uci/uciprotocol.go
+@@ -45,6 +45,10 @@ func newUciProtocol(uciEngine UciEngine) *uciProtocol {
+ }
+ 
+ func (uci *uciProtocol) Run() {
++	// UCI over WASI: on wasip1 the UCI loop reads through the poll helper (uci_wasi_wasip1.go)
++	if uci.runOnHelper() {
++		return
++	}
+ 	var scanner = bufio.NewScanner(os.Stdin)
+ 	for scanner.Scan() {
+ 		var commandLine = scanner.Text()
+@@ -240,7 +244,8 @@ func (uci *uciProtocol) goCommand() error {
+ 	}
+ 	uci.done = make(chan struct{})
+ 	uci.cancel = cancel
+-	go func() {
++	// UCI over WASI: on wasip1 the search runs on the UCI loop's goroutine (uci_wasi_wasip1.go)
++	uci.startSearch(limits, func() {
+ 		var searchResult = uci.engine.Search(ctx, searchParams)
+ 		printSearchInfo(searchResult)
+ 		/*Probably even better:
+@@ -254,7 +259,7 @@ func (uci *uciProtocol) goCommand() error {
+ 			return
+ 		}
+ 		fmt.Printf("bestmove %v\n", searchResult.MainLine[0])
+-	}()
++	})
+ 	return nil
+ }
+ 

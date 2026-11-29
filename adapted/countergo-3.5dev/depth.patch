@@ -1,0 +1,25 @@
+diff --git a/engine/timemanager.go b/engine/timemanager.go
+index fbd7ee8..c76957c 100644
+--- a/engine/timemanager.go
++++ b/engine/timemanager.go
+@@ -30,7 +30,8 @@ func (tm *timeManager) Init(start time.Time, limits LimitsType, p *Position) {
+ }
+ 
+ func (tm *timeManager) Deadline() (time.Time, bool) {
+-	if tm.limits.Infinite {
++	// the comparison's gate: a search with a depth has no deadline
++	if tm.limits.Infinite || tm.limits.Depth > 0 {
+ 		return time.Time{}, false
+ 	}
+ 	var maximum time.Duration
+@@ -43,6 +44,10 @@ func (tm *timeManager) Deadline() (time.Time, bool) {
+ }
+ 
+ func (tm *timeManager) BreakIterativeDeepening(line mainLine) bool {
++	// the comparison's gate: a search with a depth ends at that depth
++	if tm.limits.Depth > 0 {
++		return line.depth >= tm.limits.Depth
++	}
+ 	if tm.limits.MoveTime > 0 || tm.limits.Infinite {
+ 		return false
+ 	}
