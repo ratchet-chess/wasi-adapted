@@ -1,0 +1,92 @@
+--- a/init.c
++++ b/init.c
+@@ -1,5 +1,12 @@
+ #include "glaurung.h"
+ 
++/* The comparison's gate: the native build reads the bitbase compiled in, as
++   the module does, so it runs in any folder and not only beside kpk.bin */
++extern uint8 KPK_bitbase[24576];
++static const uint8 GateKPK[24576] = {
++#embed "kpk.bin"
++};
++
+ static void init_tables(void) {
+   int i;
+   for(i=0; i<128; i++) {
+@@ -72,7 +79,7 @@
+   init_pawn_hash_table();
+   init_safety();
+   init_engine_options();
+-  init_kpk();
++  memcpy(KPK_bitbase, GateKPK, sizeof(KPK_bitbase));
+   init_book(Book, "book.bin");
+   set_position(STARTPOS);
+ }
+--- a/pstruct.c
++++ b/pstruct.c
+@@ -344,6 +344,10 @@
+       ph->q_storm[side] += 20;
+ 
+     /* Add progressive penalty for multiple pawn structure defects: */
++    /* The comparison's gate: more than 8 defects read past MdpPenalty, a value
++       that depends on how the build laid out its data; both builds read its
++       last entry */
++    if(num_of_defects > 8) num_of_defects = 8;
+     ph->score[side] -= MdpPenalty[num_of_defects];
+     ph->e_score[side] -= MdpPenalty[num_of_defects];
+   }
+--- a/root.c
++++ b/root.c
+@@ -39,11 +39,24 @@
+     return 1;
+ }
+ 
++/* The comparison's gate: the keys never call two moves equal, so the order
++   qsort leaves depends on the C library's qsort. An insertion sort gives both
++   builds one order. */
++static void gate_sort(root_move_t *m, int n,
++                      int (CDECL *key)(const void *, const void *)) {
++  int i, j;
++  root_move_t t;
++  for(i = 1; i < n; i++)
++    for(j = i; j > 0 && key(&m[j-1], &m[j]) > 0; j--) {
++      t = m[j]; m[j] = m[j-1]; m[j-1] = t;
++    }
++}
++
+ static void sort_root_moves(root_move_list_t *list, int iteration) {
+   if(iteration <= 2) 
+-    qsort(list->moves, list->num, sizeof(root_move_t), key1);
++    gate_sort(list->moves, list->num, key1);
+   else
+-    qsort(list->moves, list->num, sizeof(root_move_t), key2);
++    gate_sort(list->moves, list->num, key2);
+   list->current = 0;
+   RootSearchInfo.pv[0] = list->moves[0].move; RootSearchInfo.pv[1] = 0;
+ }
+--- a/safety.c
++++ b/safety.c
+@@ -264,6 +264,10 @@
+     SearchStack[Ply].material[side^1] -
+     SearchStack[Ply].pawns[side^1]*P_VALUE;
+     
++  /* The comparison's gate: an index above 99 read past SafetyTable, a value
++     that depends on how the build laid out its data; both builds read its last
++     entry */
++  if(inc > 99) inc = 99;
+   return -(SafetyTable[inc]*attacking_material)/4096;
+ }
+ 
+--- a/search.c
++++ b/search.c
+@@ -24,7 +24,9 @@
+ 
+   t = get_time() - RootSearchInfo.start_time;
+   if(t<1000) last_info_time = 0;
+-  else if(t-last_info_time>=1000) {
++  /* The comparison's gate: no line once a second, whose node count depends on
++     the clock, so a search's last node count is the same in both builds */
++  else if(0) {
+     printf("info nodes " llu_format " nps " llu_format " time %d\n",
+            RootSearchInfo.nodes, (RootSearchInfo.nodes*1000ULL)/((uint64) t), 
+            t);

@@ -1,0 +1,21 @@
+# Glaurung Mainz, by Tord Romstad: the version that placed 3rd at the Chess960 Computer World Championship in Mainz,
+# 2005. No git repo holds it; this is the author's own source archive, as the Wayback Machine kept it. Its Readme
+# says it is delivered under the GNU Public License, and its Copying.txt is version 2 of that license.
+url=https://web.archive.org/web/20051102063744id_/http://www.glaurungchess.com:80/mainz-src.tar.gz
+sha256=c06009121e325722ee5ecc83aa6b56e44f02835e010e05c23d72491fafce42db
+dir=src
+license=GPL-2.0-only
+module=glaurung.wasm
+# Its go reads no depth or movetime, and a node limit acts only beside a clock, so both builds search each position
+# to a node limit, with a clock far longer than the search. A clock above 1073741800 ms overflows an int in its time
+# rule, which ends the search early by an undefined result.
+compare=positions
+go="wtime 1000000000 btime 1000000000 nodes 1000000"
+# Natively it reads kpk.bin from the folder it runs in; once a second it prints a node count that depends on the
+# clock; and it sorts its root moves with qsort and keys that never call two moves equal, so their order depends on
+# the C library; and its pawn structure and king safety read past the ends of MdpPenalty and SafetyTable, values that
+# depend on how each build laid out its data. The gate compiles the bitbase into the native build too, drops that
+# line, sorts the root moves by insertion, and clamps the two reads to each table's last entry, in both builds.
+gate=kpk-info-sort-bounds.patch
+# LICENSE is the archive's src/Copying.txt, verbatim: tools/package.ts looks for a license file at the top of the tree
+# only, and would otherwise ship version 3's text.

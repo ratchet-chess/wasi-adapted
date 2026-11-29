@@ -1,0 +1,107 @@
+--- a/endgame.c
++++ b/endgame.c
+@@ -187,6 +187,17 @@
+ 
+ uint8 KPK_bitbase[24576];
+ 
++#ifdef __wasi__
++/* UCI over WASI: a module has no files, so the bitbase that kpk.bin holds is
++   compiled in */
++static const uint8 KPKData[24576] = {
++#embed "kpk.bin"
++};
++
++void init_kpk(void) {
++  memcpy(KPK_bitbase, KPKData, sizeof(KPK_bitbase));
++}
++#else
+ void init_kpk(void) {
+   FILE *f = fopen("kpk.bin", "rb");
+   int i;
+@@ -200,6 +211,7 @@
+ 
+   fclose(f);
+ }
++#endif
+ 
+ int probe_kpk(int wksq, int wpsq, int bksq, int side) {
+   int index;
+--- a/glaurung.h
++++ b/glaurung.h
+@@ -202,8 +202,16 @@
+ typedef unsigned char uint8;
+ typedef signed short int16;
+ typedef unsigned short uint16;
++#ifdef __wasi__
++/* UCI over WASI: these are longs, of 64 bits natively and of 32 in a module.
++   The size of a hash entry depends on them, and so does the number of entries
++   in a table of a given size, so the module keeps the native width. */
++typedef signed long long int32;
++typedef unsigned long long uint32;
++#else
+ typedef signed long int32;
+ typedef unsigned long uint32;
++#endif
+ typedef signed long long int64;
+ typedef unsigned long long uint64;
+ 
+--- a/io.c
++++ b/io.c
+@@ -1,4 +1,7 @@
+ #include "glaurung.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ char *move2str(move_t move, char *str) {
+   char letters[BK+1] = " pnbrqk  pnbrqk";
+@@ -220,6 +223,23 @@
+   int             data;
+   char            input[256];
+   
++#ifdef __wasi__
++  /* UCI over WASI: the helper reads the input that waits and answers isready.
++     A quit, a stop and a ponderhit do what the native lines do. Only a stop
++     ends a ponder or go infinite search. */
++  (void)data; (void)input;
++  {
++    int heard = uci_poll(RootSearchInfo.infinite ||
++                         RootSearchInfo.thinking_status == PONDERING);
++    if (heard & UCI_QUIT)
++      quit();
++    else if (heard & UCI_STOP)
++      RootSearchInfo.thinking_status = ABORTED;
++    if (heard & UCI_PONDERHIT)
++      ponderhit();
++  }
++  return;
++#endif
+   data = Bioskey();
+   if (data) {
+     if (fgets(input, 255, stdin) == NULL)
+--- a/uci.c
++++ b/uci.c
+@@ -1,4 +1,7 @@
+ #include "glaurung.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ void uci_start(void) {
+   printf("id name %s %s\n", ENGINE_NAME, ENGINE_VERSION);
+@@ -36,7 +39,15 @@
+ char command[4096];
+ 
+ void uci_wait_for_command(void) {
++#ifdef __wasi__
++  /* UCI over WASI: the helper owns stdin, and gives the line without its line
++     feed, which fgets kept; the end of input is a quit, as natively */
++  const char *line = uci_getline();
++  if(line == NULL) strcpy(command, "quit\n");
++  else snprintf(command, sizeof(command), "%s\n", line);
++#else
+   if(fgets(command, 4096, stdin)==NULL) strcpy(command, "quit\n");
++#endif
+   uci_handle_command(command); 
+ }
+ 

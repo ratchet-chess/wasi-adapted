@@ -1,0 +1,110 @@
+{
+  "name": "Glaurung",
+  "version": "Mainz",
+  "historical": true,
+  "eval": "hce",
+  "date": "2005-08-07",
+  "year": 2005,
+  "originalAuthors": [
+    "Tord Romstad"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Tord Romstad's own source archive of the version he took to Mainz, mainz-src.tar.gz, as the Wayback Machine kept it from glaurungchess.com, because no git repo holds it. Its Readme says it is delivered under the GNU Public License, and its Copying.txt is version 2 of that license.",
+  "cpwPage": "Glaurung",
+  "blurb": "Glaurung Mainz is the version of Tord Romstad's GPL-licensed C chess engine that placed 3rd at the first Chess960 Computer World Championship, in Mainz in August 2005, a year after he started it as a compact successor to his engine Gothmog. On a 16x16 board with vector attack tables and piece lists, it searches with PVS, null move, the late-move reductions it helped make popular, futility pruning and extensions, orders moves by SEE, killers and history, and evaluates king safety, pawn structure and mobility, with a KPK bitbase. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [
+    {
+      "where": "Chess960CWC 2005 (Mainz)",
+      "result": "3rd (5/7)",
+      "date": "2005-08",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Plain wasm32-wasip1 build on the C poll helper: the search runs on the UCI thread already, and its select and fgets poll reads through the helper. The KPK bitbase that kpk.bin holds is compiled in, since a module has no files, and the engine's 32-bit types, which are longs, keep the 64 bits they have natively, which size its hash entries. Its go reads no depth or movetime, so both builds are compared over a position file to a node limit. The comparison's gate gives both builds the compiled-in bitbase, drops a once-a-second line whose node count depends on the clock, sorts the root moves by insertion in place of the C library's qsort, and clamps two reads past the ends of tables. The module keeps the engine's qsort and those two reads, so where they act its search depends on wasi-libc and on its own data layout. No opening book file; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Vector_Attacks",
+      "label": "16x16 Board & Vector Attacks",
+      "group": "Board",
+      "implementation": "A 16x16 board with an attack table indexed by the difference of two squares."
+    },
+    {
+      "key": "Piece-Lists",
+      "label": "Piece Lists",
+      "group": "Board",
+      "implementation": "A linked list of squares for each piece type."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A null move with a reduction set by material, whose refutation can fail a reduced parent move low."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "One ply off quiet moves from the fourth, except killers and moves that often failed high."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves pruned in the last two plies by margins of pawns that double in the endgame."
+    },
+    {
+      "key": "Extensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Fractional extensions for checks, single replies, mate threats and the entry into pawn endgames."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "A static exchange evaluator, with X-ray attackers, orders the captures."
+    },
+    {
+      "key": "Mate_Killers",
+      "label": "Mate Killer, Killers & History",
+      "group": "Ordering",
+      "implementation": "The table move, a mate killer, two killers and a history table."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Clusters of four entries, replaced by generation and depth."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash",
+      "group": "Tables",
+      "implementation": "Pawn structure, open files and pawn storms hashed by the pawn key."
+    },
+    {
+      "key": "Endgame_Bitbases",
+      "label": "KPK Bitbase",
+      "group": "Evaluation",
+      "implementation": "A king-and-pawn-versus-king bitbase, kpk.bin, compiled into the module."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety",
+      "group": "Evaluation",
+      "implementation": "Attack patterns, attacked and undefended squares by the king and the pawn shield, indexed into a safety table and scaled by the attacker's material."
+    },
+    {
+      "key": "Chess960",
+      "label": "Chess960",
+      "group": "Board",
+      "implementation": "Chess960 castling through UCI_Chess960, for the championship it played."
+    }
+  ]
+}
