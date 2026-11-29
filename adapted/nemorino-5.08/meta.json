@@ -1,0 +1,116 @@
+{
+  "name": "Nemorino",
+  "version": "5.08",
+  "historical": true,
+  "eval": "hce",
+  "date": "2018-12-17",
+  "year": 2018,
+  "originalAuthors": [
+    "Christian Günther"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "V5.08",
+  "cpwPage": "Nemorino",
+  "blurb": "Nemorino 5.08 is the December 2018 release of Christian Günther's GPL-licensed C++11 chess engine for UCI and XBoard, first released in 2016, and the last line before its NNUE builds. It pairs magic bitboards and copy-make with aspiration-window PVS, mate distance, beta, null-move and ProbCut pruning, razoring, futility, late-move and SEE pruning, check, recapture and singular extensions and table-driven late-move reductions with killer, counter-move, history and follow-up histories, and a hand-crafted tapered evaluation over a material table indexed by H. G. Muller's scheme, with pawn hashing and bitboard endgame knowledge. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 15 Fourth Division, group Four A (Nemorino 5.08)",
+      "result": "1st (15/18)",
+      "date": "2019-03",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 15 Fourth Division playoff (Nemorino 5.08)",
+      "result": "2nd (6/12; promoted to the Third Division)",
+      "date": "2019-03",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 14 Fourth Division (Nemorino 5.05)",
+      "result": "3rd (30/44)",
+      "date": "2018-11",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its search thread, and Threads fixed to 1. C++ exceptions, which its UCI loop catches, on WebAssembly exception handling, which the module declares. Node counts equal the native build's full bench. No Syzygy tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, with a PEXT build natively."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows from depth 5 that widen on a fail."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Beta Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns at low depths."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A depth-scaled reduction where the material table allows it, verified by a search from depth 9."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Captures that hold a raised beta at a reduced depth cut the node, after Stockfish."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Futility & Late Move Pruning",
+      "group": "Search",
+      "implementation": "Futility pruning to tactical moves, and late or SEE-losing quiet moves pruned at low depths."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Other Extensions",
+      "group": "Search",
+      "implementation": "Singular extensions of the hash move from depth 8, with check, recapture and single-reply extensions."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A logarithmic table, more in cut nodes and less in PV nodes or after an extension."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search finds a move to try first where the hash entry has none or a shallow one."
+    },
+    {
+      "key": "History_Heuristic#CMHist",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Killer moves, a counter-move, and butterfly, counter-move and follow-up histories."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Clusters of entries with bounds, depth, a generation and the static eval."
+    },
+    {
+      "key": "Material_Hash_Table",
+      "label": "Material Table",
+      "group": "Tables",
+      "implementation": "A table indexed by material, after H. G. Muller, holding imbalance, phase and endgame flags."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Mobility, king safety, pawn structure, passed pawns and threats, tapered by phase."
+    }
+  ]
+}

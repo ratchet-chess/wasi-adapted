@@ -1,0 +1,274 @@
+diff --git a/Nemorino.cpp b/Nemorino.cpp
+index 622e67b..c524750 100644
+--- a/Nemorino.cpp
++++ b/Nemorino.cpp
+@@ -13,11 +13,16 @@
+ #include "utils.h"
+ #include "xboard.h"
+ #include "test.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
++#ifndef __wasi__ // UCI over WASI: no cpuid
+ static bool popcountSupport();
++#endif
+ 
+ int main(int argc, const char* argv[]) {
+-#ifndef NO_POPCOUNT
++#if !defined(NO_POPCOUNT) && !defined(__wasi__) // UCI over WASI: WebAssembly has popcnt, and no cpuid to ask
+ 	if (!popcountSupport()) {
+ 		std::cout << "No Popcount support - Engine does't work on this hardware!" << std::endl;
+ 		return 0;
+@@ -63,7 +68,14 @@ int main(int argc, const char* argv[]) {
+ 	std::string input = "";
+ 	Position pos;
+ 	while (true) {
++#ifdef __wasi__
++		// UCI over WASI: the helper owns stdin; at the end of input the engine ends
++		const char *line = uci_getline();
++		if (line == NULL) return 0;
++		input = line;
++#else
+ 		std::getline(std::cin, input);
++#endif
+ 		if (!input.compare(0, 3, "uci")) {
+ 			Initialize();
+ 			settings::parameter.protocol = Protocol::UCI;
+@@ -156,7 +168,7 @@ static bool popcountSupport() {
+ #endif
+ }
+ #endif // _MSC_VER
+-#ifdef __GNUC__
++#if defined(__GNUC__) && !defined(__wasi__) // UCI over WASI: no cpuid
+ #ifndef __arm__
+ #define cpuid(func,ax,bx,cx,dx)\
+ 	__asm__ __volatile__ ("cpuid":\
+diff --git a/search.cpp b/search.cpp
+index ef2cbc0..e894e20 100644
+--- a/search.cpp
++++ b/search.cpp
+@@ -355,11 +355,20 @@ ValuatedMove Search::Think(Position &pos) {
+ 	Stop.store(true);
+ END://when pondering engine must not return a best move before opponent moved => therefore let main thread wait	
+ 	bool infoSent = false;
++#ifdef __wasi__
++	// UCI over WASI: a finished ponder search, or one that only a stop ends, waits in the helper
++	while (PonderMode.load() || (uciWasiInfinite && !uciWasiStopped)) {
++		if (!infoSent) utils::debugInfo("Waiting for opponent..");
++		infoSent = true;
++		uciWasiHeard(uci_wait());
++	}
++#else
+ 	while (PonderMode.load()) {
+ 		if (!infoSent) utils::debugInfo("Waiting for opponent..");
+ 		infoSent = true;
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+ 	}
++#endif
+ 	if (PVMoves[0] != MOVE_NONE && PVMoves[0] != BestMove.move) {
+ 		std::stringstream ss;
+ 		ss << "PV Move: " << toString(PVMoves[0]) << " Bestmove: " << toString(BestMove.move);
+diff --git a/search.h b/search.h
+index c1a9d1c..0e95ac0 100644
+--- a/search.h
++++ b/search.h
+@@ -3,6 +3,11 @@
+ #include <iostream>
+ #include <sstream>
+ #include <thread>
++#ifdef __wasi__
++// UCI over WASI: the helper, and whether only a stop ends this search, which uci.cpp sets at each go
++#include "uci_wasi.h"
++extern bool uciWasiInfinite;
++#endif
+ #include <vector>
+ #include <atomic>
+ #include <mutex>
+@@ -98,6 +103,22 @@ public:
+ 	inline Time_t ThinkTime() const { return _thinkTime; }
+ 	//Determines the move the engine assumes that the opponent is playing
+ 	inline Move PonderMove() const { return ponderMove; }
++#ifdef __wasi__
++	// UCI over WASI: whether a stop ended this search
++	bool uciWasiStopped = false;
++	// UCI over WASI: what the UCI thread's stop and ponderhit did, for what the helper heard
++	inline void uciWasiHeard(int heard) {
++		if (heard & UCI_STOP) {
++			uciWasiStopped = true;
++			Stop.store(true);
++			PonderMode.store(false);
++		}
++		if (heard & UCI_PONDERHIT) {
++			PonderMode.store(false);
++			timeManager.PonderHit();
++		}
++	}
++#endif
+ 	//Stops the current search immediatialy
+ 	inline void StopThinking() {
+ 		PonderMode.store(false);
+@@ -258,6 +279,10 @@ template<ThreadType T> Value Search::SearchMain(Value alpha, Value beta, Positio
+ 		if (depth > 0) {
+ 			++NodeCount;
+ 		}
++#ifdef __wasi__
++		// UCI over WASI: the search hears its input at its time check, through the helper
++		if (!Stop && (NodeCount & MASK_TIME_CHECK) == 0) uciWasiHeard(uci_poll(uciWasiInfinite || PonderMode.load()));
++#endif
+ 		if (!Stop && ((NodeCount & MASK_TIME_CHECK) == 0 && timeManager.ExitSearch(NodeCount))) Stop.store(true);
+ 	}
+ 	if (Stopped()) return VALUE_ZERO;
+@@ -531,6 +556,10 @@ template<ThreadType T> Value Search::QSearch(Value alpha, Value beta, Position &
+ 		size_t traceIndex = utils::addTraceEntry(NodeCount, pos.printPath(), depth, pos.GetHash());
+ #endif
+ 		MaxDepth = std::max(MaxDepth, pos.GetPliesFromRoot());
++#ifdef __wasi__
++		// UCI over WASI: the search hears its input at its time check, through the helper
++		if (!Stop && (NodeCount & MASK_TIME_CHECK) == 0) uciWasiHeard(uci_poll(uciWasiInfinite || PonderMode.load()));
++#endif
+ 		if (!Stop && ((NodeCount & MASK_TIME_CHECK) == 0 && timeManager.ExitSearch(NodeCount))) Stop.store(true);
+ 	}
+ 	if (Stopped()) return VALUE_ZERO;
+diff --git a/settings.cpp b/settings.cpp
+index 554ace1..2d3b91c 100644
+--- a/settings.cpp
++++ b/settings.cpp
+@@ -253,6 +253,9 @@ namespace settings {
+ 	void OptionThread::set(std::string value)
+ 	{
+ 		_value = stoi(value);
++#ifdef __wasi__
++		_value = 1; // UCI over WASI: a module starts no thread
++#endif
+ 		parameter.HelperThreads = _value - 1;
+ 	}
+ 
+@@ -395,6 +398,9 @@ namespace settings {
+ 	void OptionHash::set(std::string value)
+ 	{
+ 		_value = stoi(value);
++#ifdef __wasi__
++		_value = std::min(_value, 1024); // UCI over WASI: the Hash option's maximum
++#endif
+ 		tt::InitializeTranspositionTable();
+ 	}
+ 
+diff --git a/settings.h b/settings.h
+index 50e8777..bbaa840 100644
+--- a/settings.h
++++ b/settings.h
+@@ -349,7 +349,12 @@ namespace settings {
+ 
+ 	class OptionThread : public OptionSpin {
+ 	public:
++#ifdef __wasi__
++		// UCI over WASI: a module starts no thread
++		OptionThread() : OptionSpin(OPTION_THREADS, parameter.HelperThreads + 1, 1, 1) { };
++#else
+ 		OptionThread() : OptionSpin(OPTION_THREADS, parameter.HelperThreads + 1, 1, 128) { };
++#endif
+ 		virtual ~OptionThread() { };
+ 		void set(std::string value);
+ 	};
+@@ -372,7 +377,12 @@ namespace settings {
+ 
+ 	class OptionHash : public OptionSpin {
+ 	public:
++#ifdef __wasi__
++		// UCI over WASI: a module allocates at most what a browser grants
++		OptionHash() : OptionSpin(OPTION_HASH, 32, 1, 1024) { };
++#else
+ 		OptionHash() : OptionSpin(OPTION_HASH, 32, 1, 16384) { };
++#endif
+ 		virtual ~OptionHash() { };
+ 		void set(std::string value);
+ 		void set(int value);
+diff --git a/uci.cpp b/uci.cpp
+index 0e29036..e5fad84 100644
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -18,6 +18,10 @@
+ #ifdef WPF
+ #include "evaluation.h"
+ #endif
++#ifdef __wasi__
++// UCI over WASI: whether only a stop ends this search: go infinite, or a go with no clock, movetime, depth or nodes
++bool uciWasiInfinite = false;
++#endif
+ 
+ void UCIInterface::copySettings(Search * source, Search * destination) {
+ 	destination->UciOutput = source->UciOutput;
+@@ -29,7 +33,13 @@ void UCIInterface::copySettings(Search * source, Search * destination) {
+ void UCIInterface::loop() {
+ 	uci();
+ 	std::string line;
++#ifdef __wasi__
++	// UCI over WASI: the helper owns stdin, and gives each line without its line end
++	for (const char *l; (l = uci_getline()) != NULL;) {
++		line = l;
++#else
+ 	while (std::getline(std::cin, line)) {
++#endif
+ 		if (!dispatch(line)) break;
+ 	}
+ }
+@@ -102,7 +112,10 @@ bool UCIInterface::dispatch(std::string line) {
+ }
+ 
+ void UCIInterface::uci() {
++#ifndef __wasi__
++	// UCI over WASI: no search thread; go runs the search on the UCI thread
+ 	main_thread = std::thread{ &UCIInterface::thinkAsync, this };
++#endif
+ 	Engine->UciOutput = true;
+ #ifdef NO_POPCOUNT
+ 	sync_cout << "id name " << VERSION_INFO << " (No Popcount)" << sync_endl;
+@@ -309,12 +322,17 @@ void UCIInterface::qscore(std::vector<std::string>& tokens)
+ void UCIInterface::thinkAsync() {
+ 	bool first = true;
+ 	while (true) {
++#ifdef __wasi__
++		// UCI over WASI: go calls this on the UCI thread, for one search
++		engine_active.store(false);
++#else
+ 		std::unique_lock<std::mutex> lock(mtxEngineRunning);
+ 		cvStartEngine.wait(lock, [=] { return exiting.load() || engine_active.load(); });
+ 		engine_active.store(false);
+ 		if (exiting.load()) {
+ 			break;
+ 		}
++#endif
+ 		ValuatedMove BestMove;
+ 		if (Engine == NULL) return;
+ 		if (first && settings::parameter.HelperThreads > 0)
+@@ -335,6 +353,9 @@ void UCIInterface::thinkAsync() {
+ 			}
+ 		}
+ 		Engine->Reset();
++#ifdef __wasi__
++		break;
++#endif
+ 	}
+ }
+ 
+@@ -416,9 +437,19 @@ void UCIInterface::go(std::vector<std::string> &tokens) {
+ 		Engine->timeManager.initialize(mode, moveTime, depth, nodes, moveTime, increment, movestogo, tnow, ponder, settings::options.getInt(settings::OPTION_NODES_TIME));
+ 
+ 		Engine->PonderMode.store(ponder);
++#ifdef __wasi__
++		// UCI over WASI: go infinite, and a go with no limit, leave the time manager in its INFINIT mode with no depth
++		// or node limit
++		uciWasiInfinite = Engine->timeManager.Mode() == INFINIT && Engine->timeManager.GetMaxDepth() == MAX_DEPTH && nodes == INT64_MAX;
++		Engine->uciWasiStopped = false;
++#endif
+ 		engine_active.store(true);
+ 	}
++#ifdef __wasi__
++	thinkAsync(); // UCI over WASI: the search runs on the UCI thread
++#else
+ 	cvStartEngine.notify_all();
++#endif
+ }
+ 
+ void UCIInterface::ponderhit() {
