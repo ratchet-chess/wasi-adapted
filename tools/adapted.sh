@@ -23,8 +23,9 @@
 #   xboard_nodes     with native=xboard, a regex whose first group is the native build's node count, where its
 #                    thinking lines do not hold the whole search's (default: the last thinking line's nodes)
 #   gate             a patch in this folder, for an engine whose comparison depends on something besides its search:
-#                    its standard library, its clock, the native build's threads or input, or the engine's own
-#                    undefined reads (uninitialized fields, reads past a table's end). The native build and a second
+#                    its standard library, its clock, the native build's threads or input, the native build's data
+#                    model (a 64-bit long where the engine's code assumes 32 bits), or the engine's own undefined
+#                    reads (uninitialized fields, reads past a table's end). The native build and a second
 #                    module are then built with it, and compare=positions compares those two. The module that is
 #                    checked and kept has the edits alone.
 #
