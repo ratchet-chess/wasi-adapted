@@ -1,0 +1,18 @@
+# Stockfish 1.4, by Tord Romstad, Marco Costalba and Joona Kiiski. Its files name the GNU General Public License,
+# version 3 or any later version.
+url=https://github.com/official-stockfish/Stockfish
+commit=67ac358ef2097994bf302c883937da647926e3cc
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+# Its bench has a depth limit, but natively it reads the end of its input as a quit and ends after the first
+# position, so both builds are compared over a position file.
+compare=positions
+go="depth 12"
+# Natively, Threads defaults to the machine's cores, and a search on several threads visits other nodes from run to
+# run; and std::sort orders moves of equal score differently under libstdc++ and libc++. The gate makes the default
+# one thread, which the module has, and puts std::stable_sort in both builds.
+gate=one-thread-stable-sort.patch
+# The native build is built with -fno-aggressive-loop-optimizations: its init_safety reads one entry past SafetyTable,
+# a read whose value it never uses, and GCC takes the read as impossible and miscompiles the loop into a crash. The
+# flag keeps the loop as written, and changes no search.

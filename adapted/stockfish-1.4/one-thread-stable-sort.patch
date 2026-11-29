@@ -1,0 +1,61 @@
+--- a/movepick.cpp
++++ b/movepick.cpp
+@@ -139,7 +139,7 @@
+     case PH_GOOD_CAPTURES:
+         numOfMoves = generate_captures(pos, moves);
+         score_captures();
+-        std::sort(moves, moves + numOfMoves);
++        std::stable_sort(moves, moves + numOfMoves);
+         movesPicked = 0;
+         checkLegal = true;
+         break;
+@@ -157,7 +157,7 @@
+         checkKillers = (numOfMoves != 0); // previous phase is PH_KILLERS
+         numOfMoves = generate_noncaptures(pos, moves);
+         score_noncaptures();
+-        std::sort(moves, moves + numOfMoves);
++        std::stable_sort(moves, moves + numOfMoves);
+         movesPicked = 0;
+         checkLegal = true;
+         break;
+@@ -165,7 +165,7 @@
+     case PH_BAD_CAPTURES:
+         // Bad captures SEE value is already calculated by score_captures()
+         // so just sort them to get SEE move ordering.
+-        std::sort(badCaptures, badCaptures + numOfBadCaptures);
++        std::stable_sort(badCaptures, badCaptures + numOfBadCaptures);
+         movesPicked = 0;
+         break;
+ 
+@@ -173,14 +173,14 @@
+         assert(pos.is_check());
+         numOfMoves = generate_evasions(pos, moves, pinned);
+         score_evasions();
+-        std::sort(moves, moves + numOfMoves);
++        std::stable_sort(moves, moves + numOfMoves);
+         movesPicked = 0;
+         break;
+ 
+     case PH_QCAPTURES:
+         numOfMoves = generate_captures(pos, moves);
+         score_qcaptures();
+-        std::sort(moves, moves + numOfMoves);
++        std::stable_sort(moves, moves + numOfMoves);
+         movesPicked = 0;
+         break;
+ 
+--- a/ucioption.cpp
++++ b/ucioption.cpp
+@@ -192,8 +192,10 @@
+   assert(options.find("Threads") != options.end());
+   assert(options.find("Minimum Split Depth") != options.end());
+ 
+-  options["Threads"].defaultValue = stringify(Min(cpu_count(), 7));
+-  options["Threads"].currentValue = stringify(Min(cpu_count(), 7));
++  // The comparison's gate: one search thread whatever the machine's cores, so the native search's nodes do not
++  // depend on how its threads split the tree
++  options["Threads"].defaultValue = stringify(1);
++  options["Threads"].currentValue = stringify(1);
+ 
+   // Increase the minimum split depth when the number of CPUs is big.
+   // It would probably be better to let this depend on the number of threads
