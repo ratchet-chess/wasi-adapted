@@ -54,19 +54,6 @@
    for(i = 1; i < THREAD_MAX; i++)
    {
  #if !defined(_MSC_VER)
-@@ -2038,9 +2045,9 @@
-     if (mateThreat)
-         result += MateThreatExtension[pvNode];
- 
--    if (   pos.midgame_value_of_piece_on(move_to(m)) >= RookValueMidgame
--        && (  pos.non_pawn_material(WHITE) + pos.non_pawn_material(BLACK)
--            - pos.midgame_value_of_piece_on(move_to(m)) == Value(0))
-+    if (   pos.midgame_value_of_piece_on(move_to(m)) >= RookValueMidgame
-+        && (  pos.non_pawn_material(WHITE) + pos.non_pawn_material(BLACK)
-+            - pos.midgame_value_of_piece_on(move_to(m)) == Value(0))
-         && !move_promotion(m))
-         result += PawnEndgameExtension[pvNode];
-     
 @@ -2198,6 +2205,27 @@
      int t = current_search_time();
  
