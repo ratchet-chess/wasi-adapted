@@ -1,0 +1,121 @@
+{
+  "name": "Stockfish",
+  "version": "12",
+  "historical": true,
+  "eval": "nnue",
+  "date": "2020-09-02",
+  "year": 2020,
+  "originalAuthors": [
+    "Tord Romstad",
+    "Marco Costalba",
+    "Joona Kiiski",
+    "Gary Linscott",
+    "Stockfish contributors"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "Engine source under GPL-3.0-or-later; embeds the default network nn-82215d0fd0df.nnue from https://github.com/official-stockfish/networks, whose networks were uploaded under CC0.",
+  "upstreamTag": "sf_12",
+  "cpwPage": "Stockfish",
+  "blurb": "Stockfish 12 is the September 2020 release of the open-source Stockfish chess engine, its first with an NNUE evaluation: a HalfKP net, compiled into the engine, evaluates balanced positions, and the hand-written evaluation the rest. Its search, developed through Fishtest distributed testing, pairs singular extensions with multi-cut, ProbCut, razoring, null move with verification, futility, history and SEE pruning, and late move reductions driven by butterfly, capture, continuation and low-ply histories. Adapted to UCI over WASI from the pinned sf_12 commit.",
+  "results": [
+    {
+      "where": "TCEC Season 19 Superfinal (dev 202009282242, net nn-baeb9ef2d183)",
+      "result": "1st (54½–45½ vs LCZero)",
+      "date": "2020-10",
+      "kind": "match"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the main thread's search runs on the UCI thread and Threads is fixed to 1; the net runs on its portable path, which clang vectorizes to 128-bit WebAssembly SIMD, and is compiled in by #embed in incbin's place; node counts equal the native build's and the release's bench; a bare go, which has no clock, ends at the end of input as an infinite one does; a finished infinite or ponder search waits in the helper for its stop; no Syzygy tablebases (the module has no files); Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for slider attacks, with a BMI2 PEXT path natively."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Null-window searches after the first move, re-searched with the full window when they beat alpha in a PV node."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "From depth 4, a root window of 17 either side of the previous score, widened by a quarter plus 5 on each fail."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Depth- and eval-scaled reduction, gated by the static eval and the last move's stat score, verified at high depth."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Above depth 4, good captures searched 4 plies shallower against a raised beta cut the node when they hold."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "At depth 1, an eval more than 510 below alpha drops into quiescence search."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Child-node (reverse) futility below depth 8, and parent-node futility for quiets and captures by the reduced depth."
+    },
+    {
+      "key": "Internal_Iterative_Reductions",
+      "label": "IIR",
+      "group": "Search",
+      "implementation": "A PV node from depth 6 with no TT move is searched two plies shallower."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "From depth 7, an exclusion search under the TT value extends a singular TT move a ply."
+    },
+    {
+      "key": "Multi-Cut",
+      "label": "Multi-Cut",
+      "group": "Search",
+      "implementation": "When the exclusion search still fails high over beta, the node returns that soft bound."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A log(move number) table times log(depth), adjusted by PV history, TT hits, singular extensions and stat scores."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE Pruning",
+      "group": "Search",
+      "implementation": "Quiets below a SEE threshold scaled by the square of the reduced depth are pruned, and captures by the depth."
+    },
+    {
+      "key": "History_Heuristic#Continuation_History",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Butterfly, capture, low-ply and continuation histories one to six plies back order moves and drive pruning."
+    },
+    {
+      "key": "NNUE",
+      "label": "NNUE",
+      "group": "Evaluation",
+      "implementation": "An embedded HalfKP net, 2x256 accumulator then 32 and 32, used when the material balance is moderate."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "The hand-written evaluation, tapered by phase, takes positions with a lopsided material balance unless it scores them near level."
+    }
+  ]
+}

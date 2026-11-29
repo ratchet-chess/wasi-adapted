@@ -1,0 +1,8 @@
+# Stockfish 12, by the Stockfish developers (see AUTHORS)
+url=https://github.com/official-stockfish/Stockfish
+commit=c306d838697011da0a960758dde3f7ede6849060
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+compare=bench
+nodes=3624569
