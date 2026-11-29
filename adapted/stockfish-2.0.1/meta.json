@@ -1,0 +1,118 @@
+{
+  "name": "Stockfish",
+  "version": "2.0.1",
+  "historical": true,
+  "eval": "hce",
+  "date": "2011-01-04",
+  "year": 2011,
+  "originalAuthors": [
+    "Tord Romstad",
+    "Marco Costalba",
+    "Joona Kiiski"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "sf_2.0.1",
+  "cpwPage": "Stockfish",
+  "blurb": "Stockfish 2.0.1 is the January 2011 release of the GPL-licensed C++ UCI chess engine by Tord Romstad, Marco Costalba and Joona Kiiski, forked from Glaurung 2.1 in 2008. Its search pairs magic bitboards and PVS with aspiration windows, null move with verification, static null move pruning and razoring, futility and move-count pruning, logarithmic late-move reductions and singular extensions; its evaluation tapers middlegame and endgame scores, with a quadratic material imbalance, a king danger table, space, mobility and passed pawns. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [
+    {
+      "where": "TCEC Season 1, Division 1",
+      "result": "3rd (8/14)",
+      "date": "2011-01",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its select and getline poll and its wait for a ponder or infinite search's stop read through the helper; no helper threads are started or waited for at exit, and Threads is fixed to 1. Natively, Threads defaults to the machine's cores, so both builds are compared over a position file with one thread. The module is built as the Makefile's 64-bit build without x86 instructions. No opening book file; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, on 64-bit multiplies."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening and MultiPV."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A root window around the last iteration's value, sized by how the last values moved."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A null move with a depth-dependent reduction and a verification search at high depth."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null Move Pruning",
+      "group": "Search",
+      "implementation": "In the last plies, a node whose eval is above beta by a futility margin returns at once."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides the last plies where the eval is below beta by a margin."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility & Move-Count Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves pruned by margins at the predicted depth and by a move count that grows with depth."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reductions from a table of the logarithms of depth and move number, set apart for PV nodes."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "The table move is extended when a reduced search without it fails low."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A shallower search for a move to try first where the table has none."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Clusters of entries the size of a cache line, replaced by generation and depth."
+    },
+    {
+      "key": "Material_Hash_Table",
+      "label": "Pawn & Material Hash",
+      "group": "Tables",
+      "implementation": "Pawn structure and material hashed, with a quadratic material imbalance and endgame functions picked by material."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Middlegame and endgame scores packed in one value and blended by the game phase."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Danger & Space",
+      "group": "Evaluation",
+      "implementation": "King attacks indexed into a king danger table, a space term, mobility and passed pawns."
+    },
+    {
+      "key": "Young_Brothers_Wait_Concept",
+      "label": "Parallel Search (native)",
+      "group": "Search",
+      "implementation": "Split points for up to 16 threads natively; the module searches on one."
+    }
+  ]
+}

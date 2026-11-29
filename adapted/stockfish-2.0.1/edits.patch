@@ -1,0 +1,163 @@
+--- a/main.cpp
++++ b/main.cpp
+@@ -38,6 +38,9 @@
+ #include "search.h"
+ #include "thread.h"
+ #include "ucioption.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ #ifdef USE_CALLGRIND
+ #include <valgrind/callgrind.h>
+@@ -89,8 +92,14 @@
+ 
+       do {
+           // Wait for a command from stdin
++#ifdef __wasi__
++          // UCI over WASI: the helper owns stdin; the end of input is a quit, as natively
++          const char* line = uci_getline();
++          cmd = line ? line : "quit";
++#else
+           if (!getline(cin, cmd))
+               cmd = "quit";
++#endif
+ 
+       } while (execute_uci_command(cmd));
+   }
+--- a/misc.cpp
++++ b/misc.cpp
+@@ -176,7 +176,12 @@
+ 
+ #if !defined(_MSC_VER)
+ 
+-#  if defined(_SC_NPROCESSORS_ONLN)
++#  if defined(__wasi__)
++// UCI over WASI: a module has one thread, so the Threads default is 1
++int cpu_count() {
++  return 1;
++}
++#  elif defined(_SC_NPROCESSORS_ONLN)
+ int cpu_count() {
+   return Min(sysconf(_SC_NPROCESSORS_ONLN), MAX_THREADS);
+ }
+--- a/search.cpp
++++ b/search.cpp
+@@ -43,6 +43,9 @@
+ #include "thread.h"
+ #include "tt.h"
+ #include "ucioption.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ using std::cout;
+ using std::endl;
+@@ -1996,6 +1999,32 @@
+     int t = current_search_time();
+ 
+     //  Poll for input
++#ifdef __wasi__
++    // UCI over WASI: the helper reads the input that waits and answers isready. A stop, a quit and a ponderhit do
++    // what the native lines do. Only a stop ends a ponder or go infinite search.
++    {
++        int heard = uci_poll(Pondering || InfiniteSearch);
++
++        if (heard & UCI_QUIT)
++        {
++            Pondering = false;
++            QuitRequest = StopRequest = true;
++            return;
++        }
++        else if (heard & UCI_STOP)
++        {
++            Pondering = false;
++            StopRequest = true;
++        }
++        if (heard & UCI_PONDERHIT)
++        {
++            Pondering = false;
++
++            if (StopOnPonderhit)
++                StopRequest = true;
++        }
++    }
++#else
+     if (data_available())
+     {
+         // We are line oriented, don't read single chars
+@@ -2029,6 +2058,7 @@
+                 StopRequest = true;
+         }
+     }
++#endif
+ 
+     // Print search information
+     if (t < 1000)
+@@ -2080,6 +2110,21 @@
+ 
+   void wait_for_stop_or_ponderhit() {
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper waits for the input; a quit ends the program after the bestmove, as natively
++    while (true)
++    {
++        int heard = uci_wait();
++        if (heard & UCI_QUIT)
++        {
++            QuitRequest = true;
++            break;
++        }
++        if (heard & (UCI_STOP | UCI_PONDERHIT))
++            break;
++    }
++    return;
++#endif
+     std::string command;
+ 
+     while (true)
+@@ -2278,6 +2323,10 @@
+         threads[i].state = THREAD_INITIALIZING;
+ 
+     // Launch the helper threads
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and Threads is 1, so the search never splits
++    return;
++#endif
+     for (i = 1; i < MAX_THREADS; i++)
+     {
+         arg[i] = i;
+@@ -2306,6 +2355,11 @@
+ 
+   void ThreadsManager::exit_threads() {
+ 
++#ifdef __wasi__
++    // UCI over WASI: no helper thread was started, so there is none to end
++    return;
++#endif
++
+     allThreadsShouldExit = true; // Let the woken up threads to exit idle_loop()
+ 
+     // Wake up all the threads and waits for termination
+--- a/ucioption.cpp
++++ b/ucioption.cpp
+@@ -93,9 +93,19 @@
+   Options["Pawn Endgame Extension (non-PV nodes)"] = Option(2, 0, 2);
+   Options["Minimum Split Depth"] = Option(4, 4, 7);
+   Options["Maximum Number of Threads per Split Point"] = Option(5, 4, 8);
++#ifdef __wasi__
++  // UCI over WASI: a module has one thread
++  Options["Threads"] = Option(1, 1, 1);
++#else
+   Options["Threads"] = Option(1, 1, MAX_THREADS);
++#endif
+   Options["Use Sleeping Threads"] = Option(false);
++#ifdef __wasi__
++  // UCI over WASI: a module has a 32-bit address space
++  Options["Hash"] = Option(32, 4, 1024);
++#else
+   Options["Hash"] = Option(32, 4, 8192);
++#endif
+   Options["Clear Hash"] = Option(false, "button");
+   Options["Ponder"] = Option(true);
+   Options["OwnBook"] = Option(true);

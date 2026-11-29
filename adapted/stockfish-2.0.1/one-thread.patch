@@ -1,0 +1,13 @@
+--- a/ucioption.cpp
++++ b/ucioption.cpp
+@@ -111,7 +111,9 @@
+   Option& thr = Options["Threads"];
+   Option& msd = Options["Minimum Split Depth"];
+ 
+-  thr.defaultValue = thr.currentValue = stringify(cpu_count());
++  // The comparison's gate: one search thread whatever the machine's cores, so the native search's nodes do not
++  // depend on how its threads split the tree
++  thr.defaultValue = thr.currentValue = stringify(1);
+ 
+   if (cpu_count() >= 8)
+       msd.defaultValue = msd.currentValue = stringify(7);

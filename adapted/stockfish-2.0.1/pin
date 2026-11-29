@@ -1,0 +1,14 @@
+# Stockfish 2.0.1, by Tord Romstad, Marco Costalba and Joona Kiiski. Its files name the GNU General Public License,
+# version 3 or any later version.
+url=https://github.com/official-stockfish/Stockfish
+commit=096351d1f53fe98f86cf2b4678f696b9cd8ddebd
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+# Its bench has a depth limit, but natively it reads the end of its input as a quit and ends after the first
+# position, so both builds are compared over a position file.
+compare=positions
+go="depth 12"
+# Natively, Threads defaults to the machine's cores, and a search on several threads visits other nodes from run to
+# run. The gate makes the default one thread; the module has one.
+gate=one-thread.patch
