@@ -12,7 +12,7 @@
   ],
   "originalLanguage": "C++",
   "cpwPage": "Koivisto",
-  "blurb": "Koivisto 4.44 is a May 2021 development build of Kim Kåhre and Finn Eggers' GPL C++ UCI chess engine, first released in 2020, the version that won the Qualification League of TCEC Season 21, before Koivisto moved to its own NNUE in version 5.0. It pairs singular extensions with multi-cut, razoring, reverse futility and null-move pruning, late-move, history and SEE pruning, internal iterative reductions and table-driven late-move reductions, ordered by capture, butterfly and counter-move histories with killer moves, and a hand-crafted tapered evaluation tuned by gradient descent. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "blurb": "Koivisto 4.44 is the May 2021 development version 4.44 (no release tag) of Kim Kåhre and Finn Eggers' GPL C++ UCI chess engine, first released in 2020, the version that won the Qualification League of TCEC Season 21, before Koivisto moved to its own NNUE in version 5.0. It pairs singular extensions with multi-cut, razoring, reverse futility and null-move pruning, late-move, history and SEE pruning, internal iterative reductions and table-driven late-move reductions, ordered by capture, butterfly and counter-move histories with killer moves, and a hand-crafted tapered evaluation tuned by gradient descent. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
   "results": [
     {
       "where": "TCEC Season 21 Qualification League",

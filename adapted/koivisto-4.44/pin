@@ -1,6 +1,7 @@
 # Koivisto 4.44, by Kim Kahre and Finn Eggers, with Eugenio Bruno. Its files state the GPL, version 3 or any later
-# version. The commit that sets version 4.44, the one 4.44 commit before the Qualification League of TCEC Season 21,
-# which it won; its nearest releases are v4.0 and v5.0, and v5.0 has a net. It has no net.
+# version. The commit that sets version 4.44, the development version that won the Qualification League of TCEC
+# Season 21. Version 4.44 spans e0394acd..db35ce57; this is the one 4.44 commit before the league began on
+# 2021-05-10. Its nearest releases are v4.0 and v5.0, and v5.0 has a net. It has no net.
 url=https://github.com/Luecx/Koivisto
 commit=e0394acde156b03c051ba0ed1bb1880a278115a4
 license=GPL-3.0-or-later
