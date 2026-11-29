@@ -89,6 +89,8 @@ export interface PinFields {
   commit?: string;
   /** set for an archive pin: the release archive's sha256 */
   sha256?: string;
+  /** subfolder of the fetched tree that edits.patch applies to */
+  dir?: string;
   license: string;
   compare: string;
   nodes?: string;
@@ -179,6 +181,7 @@ export function parsePin(path: string): PinFields {
     url: fields.url,
     ...(fields.commit ? { commit: fields.commit } : {}),
     ...(fields.sha256 ? { sha256: fields.sha256 } : {}),
+    ...(fields.dir ? { dir: fields.dir } : {}),
     license: fields.license,
     compare: fields.compare,
     nodes: fields.nodes,
