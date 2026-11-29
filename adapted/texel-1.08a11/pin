@@ -1,0 +1,10 @@
+# Texel 1.08a11, by Peter Österlund. Its files state the GPL, version 3 or any later version; its tree has no license
+# file. The commit that sets the name "Texel 1.08a11", the development build that took second place in the Second
+# Division of TCEC Season 12; the tag 1.08 came in 2023, and the release before it is 1.07.
+url=https://github.com/peterosterlund2/texel
+commit=b37a9267c6e5928fbd1cc11dfb59e7a8791d9fc1
+license=GPL-3.0-or-later
+module=texel.wasm
+# It has no bench.
+compare=positions
+go="depth 12"

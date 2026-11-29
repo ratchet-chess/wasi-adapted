@@ -1,0 +1,286 @@
+diff --git a/texel/src/enginecontrol.cpp b/texel/src/enginecontrol.cpp
+index 57455b9..f298f59 100644
+--- a/texel/src/enginecontrol.cpp
++++ b/texel/src/enginecontrol.cpp
+@@ -44,6 +44,9 @@
+ #include <chrono>
+ #include <fstream>
+ #include <regex>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ 
+ EngineMainThread::EngineMainThread()
+@@ -169,7 +172,18 @@ EngineMainThread::startSearch(EngineControl* engineControl,
+         this->infinite = &infinite;
+         search = true;
+     }
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, so the search that this thread's main loop would run runs here, on
++    // the UCI thread, and polls for input at its time check
++    doSearch();
++    setOptions();
++    {
++        std::lock_guard<std::mutex> L(mutex);
++        search = false;
++    }
++#else
+     notifier.notify();
++#endif
+ }
+ 
+ void
+@@ -191,7 +205,12 @@ EngineMainThread::setOptionWhenIdle(const std::string& optionName,
+             optionsSetFinished = false;
+         }
+     }
++#ifdef __wasi__
++    // UCI over WASI: no engine thread sets the options when idle, so they are set here, between searches
++    setOptions();
++#else
+     notifier.notify();
++#endif
+ }
+ 
+ void
+@@ -216,11 +235,24 @@ EngineMainThread::doSearch() {
+         waitForStop = true;
+     }
+     clearHistory = false;
++#ifdef __wasi__
++    // UCI over WASI: a finished ponder or infinite search waits here for its ponderhit or stop, through the helper
++    while (*ponder || *infinite) {
++        int heard = uci_wait();
++        if (heard & UCI_PONDERHIT)
++            engineControl->ponderHit();
++        if (heard & UCI_STOP) {
++            *ponder = false;
++            *infinite = false;
++        }
++    }
++#else
+     while (*ponder || *infinite) {
+         // We should not respond until told to do so.
+         // Just wait until we are allowed to respond.
+         std::this_thread::sleep_for(std::chrono::milliseconds(10));
+     }
++#endif
+ 
+     engineControl->finishSearch(pos, m);
+ 
+@@ -272,6 +304,11 @@ EngineMainThread::setOptions() {
+     }
+ }
+ 
++#ifdef __wasi__
++// UCI over WASI: the engine whose search polls for input
++static EngineControl* wasiEngine = nullptr;
++#endif
++
+ // ----------------------------------------------------------------------------
+ 
+ EngineControl::EngineControl(std::ostream& o, EngineMainThread& engineThread0,
+@@ -294,6 +331,14 @@ EngineControl::EngineControl(std::ostream& o, EngineMainThread& engineThread0,
+     }, false);
+ 
+     et = Evaluate::getEvalHashTables();
++#ifdef __wasi__
++    // UCI over WASI: the search polls this engine for input at its time check
++    wasiEngine = this;
++    Search::wasiPoll = [](Search&) {
++        if (wasiEngine)
++            wasiEngine->wasiPollInput();
++    };
++#endif
+ }
+ 
+ EngineControl::~EngineControl() {
+@@ -337,6 +382,22 @@ EngineControl::ponderHit() {
+     ponder = false;
+ }
+ 
++#ifdef __wasi__
++void
++EngineControl::wasiPollInput() {
++    int heard = uci_poll(ponder || infinite);
++    if (heard & UCI_PONDERHIT)
++        ponderHit();
++    if (heard & UCI_STOP) {
++        // what stopThread does before it waits for the search thread
++        if (sc)
++            sc->timeLimit(0, 0);
++        infinite = false;
++        ponder = false;
++    }
++}
++#endif
++
+ void
+ EngineControl::stopSearch() {
+     stopThread();
+diff --git a/texel/src/enginecontrol.hpp b/texel/src/enginecontrol.hpp
+index 9ef37e2..be22d5b 100644
+--- a/texel/src/enginecontrol.hpp
++++ b/texel/src/enginecontrol.hpp
+@@ -153,6 +153,12 @@ public:
+ 
+     void finishSearch(Position& pos, const Move& bestMove);
+ 
++#ifdef __wasi__
++    /** UCI over WASI: hears the input during a search that runs on the UCI thread, and does what the native UCI
++     *  thread's stop and ponderhit do. */
++    void wasiPollInput();
++#endif
++
+ private:
+     /** Compute thinking time for current search. */
+     void computeTimeLimit(const SearchParams& sPar);
+diff --git a/texel/src/uciprotocol.cpp b/texel/src/uciprotocol.cpp
+index 5832ead..31bcc83 100644
+--- a/texel/src/uciprotocol.cpp
++++ b/texel/src/uciprotocol.cpp
+@@ -31,6 +31,9 @@
+ #include "cluster.hpp"
+ 
+ #include <iostream>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ 
+ SearchListener::SearchListener(std::ostream& os)
+@@ -125,12 +128,17 @@ SearchListener::moveToString(const Move& m) {
+ void
+ UCIProtocol::main(bool autoStart) {
+     UCIProtocol uciProt(std::cin, std::cout);
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, so the UCI loop runs here, and each search runs inline from it
++    uciProt.mainLoop(autoStart);
++#else
+     auto f = [autoStart,&uciProt](){
+         uciProt.mainLoop(autoStart);
+     };
+     std::thread thread(f);
+     uciProt.engineThread.mainLoop();
+     thread.join();
++#endif
+ }
+ 
+ UCIProtocol::UCIProtocol(std::istream& is, std::ostream& os)
+@@ -146,12 +154,21 @@ UCIProtocol::mainLoop(bool autoStart) {
+         handleCommand("uci", os);
+     std::string line;
+     while (true) {
++#ifdef __wasi__
++        // UCI over WASI: the helper owns stdin, so a line that arrives during a search waits in its queue
++        const char* l = uci_getline();
++        if (!l) {
++#else
+         getline(is, line);
+         if (!is.good()) {
++#endif
+             if (engine)
+                 engine->stopSearch();
+             break;
+         }
++#ifdef __wasi__
++        line = l;
++#endif
+         handleCommand(line, os);
+         if (quit)
+             break;
+diff --git a/texellib/src/gtb/sysport/sysport.c b/texellib/src/gtb/sysport/sysport.c
+index 1d6ffbb..a2a059d 100644
+--- a/texellib/src/gtb/sysport/sysport.c
++++ b/texellib/src/gtb/sysport/sysport.c
+@@ -50,6 +50,9 @@
+ 
+ #if defined(__MINGW32__) || defined(__MINGW64__)
+     extern int mysys_fopen_max (void) { return FOPEN_MAX;}
++#elif defined(__wasi__)
++	/* UCI over WASI: WASI has no getrlimit, and a module opens no tablebase file */
++	extern int mysys_fopen_max (void) { return FOPEN_MAX;}
+ #elif defined(GCCLINUX)
+ 	#include <sys/resource.h>
+ 	#if 0
+@@ -108,7 +111,12 @@ mythread_join (mythread_t thread)
+ extern void
+ mythread_exit (void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: WASI has no pthread_exit, and nothing calls this function */
++	abort();
++#else
+ 	pthread_exit (NULL);
++#endif
+ }
+ 
+ 
+diff --git a/texellib/src/parameters.cpp b/texellib/src/parameters.cpp
+index faadb85..8abebe1 100644
+--- a/texellib/src/parameters.cpp
++++ b/texellib/src/parameters.cpp
+@@ -27,14 +27,22 @@
+ #include "computerPlayer.hpp"
+ 
+ namespace UciParams {
++#ifdef __wasi__
++    // UCI over WASI: a module allocates no more than 1024 MB of hash
++    std::shared_ptr<Parameters::SpinParam> hash(std::make_shared<Parameters::SpinParam>("Hash", 1, 1024, 16));
++#else
+     std::shared_ptr<Parameters::SpinParam> hash(std::make_shared<Parameters::SpinParam>("Hash", 1, 1024*1024, 16));
++#endif
+     std::shared_ptr<Parameters::CheckParam> ownBook(std::make_shared<Parameters::CheckParam>("OwnBook", false));
+     std::shared_ptr<Parameters::StringParam> bookFile(std::make_shared<Parameters::StringParam>("BookFile", ""));
+     std::shared_ptr<Parameters::CheckParam> ponder(std::make_shared<Parameters::CheckParam>("Ponder", false));
+     std::shared_ptr<Parameters::CheckParam> analyseMode(std::make_shared<Parameters::CheckParam>("UCI_AnalyseMode", false));
+     std::shared_ptr<Parameters::SpinParam> strength(std::make_shared<Parameters::SpinParam>("Strength", 0, 1000, 1000));
+     std::shared_ptr<Parameters::SpinParam> maxNPS(std::make_shared<Parameters::SpinParam>("MaxNPS", 0, 10000000, 0));
+-#ifdef CLUSTER
++#ifdef __wasi__
++    // UCI over WASI: a module searches on one thread
++    int maxThreads = 1;
++#elif defined(CLUSTER)
+     int maxThreads = 64*1024*1024;
+ #else
+     int maxThreads = 512;
+diff --git a/texellib/src/search.cpp b/texellib/src/search.cpp
+index 7e93c92..6a7ca14 100644
+--- a/texellib/src/search.cpp
++++ b/texellib/src/search.cpp
+@@ -422,8 +422,17 @@ Search::notifyStats() {
+     tLastStats = tNow;
+ }
+ 
++#ifdef __wasi__
++void (*Search::wasiPoll)(Search& sc) = nullptr;
++#endif
++
+ bool
+ Search::shouldStop() {
++#ifdef __wasi__
++    // UCI over WASI: the input that the native UCI thread read during the search is heard here, before the limits
++    if (wasiPoll)
++        wasiPoll(*this);
++#endif
+     class Handler : public Communicator::CommandHandler {
+     public:
+         explicit Handler(int jobId) : jobId(jobId) {}
+diff --git a/texellib/src/search.hpp b/texellib/src/search.hpp
+index 798dc42..55747fb 100644
+--- a/texellib/src/search.hpp
++++ b/texellib/src/search.hpp
+@@ -101,6 +101,12 @@ public:
+ 
+     void setStopHandler(std::unique_ptr<StopHandler> stopHandler);
+ 
++#ifdef __wasi__
++    /** UCI over WASI: called at the time check of a search that runs on the UCI thread, where the native UCI thread
++     *  would have changed its time limits through timeLimit. */
++    static void (*wasiPoll)(Search& sc);
++#endif
++
+     /** Set which thread is owning this Search object. */
+     void setThreadNo(int tNo);
+ 

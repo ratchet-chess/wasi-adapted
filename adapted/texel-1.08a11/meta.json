@@ -1,0 +1,121 @@
+{
+  "name": "Texel",
+  "version": "1.08a11",
+  "eval": "hce",
+  "date": "2018-01-20",
+  "year": 2018,
+  "historical": true,
+  "originalAuthors": [
+    "Peter Österlund"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Texel",
+  "blurb": "Texel 1.08a11 is a January 2018 development build of Peter Österlund's C++ UCI chess engine, under the GPL version 3 or later, first released in 2012 as a port of his Java engine CuckooChess, and the engine for which he described the Texel tuning method. This build, from after its evaluation was rewritten, took second place in the Second Division of TCEC Season 12; its predecessor 1.08a8 was third in Season 11's. Its search is principal variation search with aspiration windows, razoring, reverse futility, null-move with verification, futility and late-move pruning, internal iterative deepening, singular extensions and late move reductions, ordered by hash moves, killers and the history heuristic. It evaluates with hand-written terms tuned by the Texel method. Adapted to UCI over WASI with the poll helper in place of its UCI thread.",
+  "results": [
+    {
+      "where": "TCEC Season 12 Second Division",
+      "result": "2nd (17.5/28; promoted)",
+      "date": "2018-05",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 12 First Division",
+      "result": "8th (11/28)",
+      "date": "2018-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the UCI loop and the search on one thread and Threads fixed to 1; the search stops by throwing a C++ exception, built on WebAssembly exception handling, which the module declares; node counts equal the native x86-64 build's over a position file. No tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Bitboards with magic-bitboard slider attacks, or PEXT where BMI2 is built in."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening and aspiration windows widened on each fail."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Razoring into quiescence search at low depth when the eval is far below alpha."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "A static-eval cutoff above beta by a depth-scaled margin."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning with a verification search at high depth."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search for a hash move where none is stored, at PV nodes from depth 5 or any node from depth 9."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "Singular extensions of the hash move from depth 7, when a reduced search of the others fails low."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reductions of one to three plies by move number and depth, one more at expected cut nodes, after a bad previous move or for a bad history score."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late-Move & Futility Pruning",
+      "group": "Search",
+      "implementation": "Late move pruning by a depth-based move limit, and futility pruning against a margin."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers",
+      "group": "Ordering",
+      "implementation": "A killer table per ply after the hash move and good captures."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A shared hash table of compact entries with depth, bound, score and generation."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History",
+      "group": "Ordering",
+      "implementation": "History scores order the quiet moves after the killers, and feed the reductions."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "Pawn structure, passed pawn and pawn-shelter terms cached by pawn structure, with a king-safety cache beside it."
+    },
+    {
+      "key": "Texel's_Tuning_Method",
+      "label": "Texel's Tuning",
+      "group": "Evaluation",
+      "implementation": "Evaluation weights tuned by the method its author described for Texel, minimizing the error against game results."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Piece-square tables, mobility, pawn structure, passed pawns, king safety, threats and imbalances, interpolated by material."
+    }
+  ]
+}
