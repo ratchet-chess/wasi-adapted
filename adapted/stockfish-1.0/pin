@@ -14,3 +14,6 @@ gate=one-thread.patch
 # The native build is built with -fno-aggressive-loop-optimizations: its init_safety reads one entry past SafetyTable,
 # a read whose value it never uses, and GCC takes the read as impossible and miscompiles the loop into a crash at
 # every go. The flag keeps the loop as written, and changes no search.
+# The module is built with IS_64BIT, the configuration bitboard.h picks on x86-64: wasm32 would get the 32-bit one,
+# whose popcount counts a queen's mobility above 15 squares differently, so the module would not play the native
+# build's search.
