@@ -241,7 +241,7 @@ const folderNotice = existsSync(noticePath) ? `\n---\n\n${readFileSync(noticePat
 
 const licenseHeader = [
   `Engine: ${id}`,
-  `Upstream: ${pin.url} (commit ${pin.commit})`,
+  `Upstream: ${pin.url} (${pin.commit ? `commit ${pin.commit}` : `sha256 ${pin.sha256}`})`,
   `License: ${pin.license}`,
   `Adaptation: ${adaptationUrl(id, tag)}`,
   "",

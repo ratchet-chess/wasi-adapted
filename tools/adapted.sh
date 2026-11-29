@@ -5,7 +5,10 @@
 #   tools/adapted.sh check <folder>   builds the native engine and the module, compares them, and runs the checker
 #
 # The pin file is shell text. It sets:
-#   url, commit      the engine's public git repo and the commit to build
+#   url, commit      the engine's public git repo and the commit to build; or
+#   url, sha256      an archive of the release (.tar.gz, .tar.bz2, .tar.xz, .tgz or .zip) and its sha256, for a
+#                    release that no git repo holds. fetch commits the unpacked tree to a local repo, dated by its
+#                    newest file, so the steps after it see a commit as for a git pin
 #   dir              the folder of that repo that edits.patch applies to (default .)
 #   license          the engine's license, which this folder's files are under
 #   module           the module's file name
@@ -59,7 +62,7 @@ folder=${2:-}
 [ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
-dir=. bench_args=bench compare='' nodes='' go='' module='' gate=''
+dir=. bench_args=bench compare='' nodes='' go='' module='' gate='' commit='' sha256=''
 . "$folder/pin"
 
 case "$cmd" in
@@ -68,9 +71,30 @@ case "$cmd" in
     if [ -d "$work" ]; then chmod -R u+w "$work"; fi
     rm -rf "$work" && mkdir -p "$work/repo"
     git -C "$work/repo" init -q
-    git -C "$work/repo" fetch -q --depth 1 "$url" "$commit"
-    git -C "$work/repo" -c advice.detachedHead=false checkout -q FETCH_HEAD
-    [ "$(git -C "$work/repo" rev-parse HEAD)" = "$commit" ] || { echo "$url is not at $commit" >&2; exit 1; }
+    if [ -n "$commit" ]; then
+      git -C "$work/repo" fetch -q --depth 1 "$url" "$commit"
+      git -C "$work/repo" -c advice.detachedHead=false checkout -q FETCH_HEAD
+      [ "$(git -C "$work/repo" rev-parse HEAD)" = "$commit" ] || { echo "$url is not at $commit" >&2; exit 1; }
+    elif [ -n "$sha256" ]; then
+      archive=$work/archive
+      curl -sSfL --retry 3 -m 300 -o "$archive" "$url"
+      [ "$(sha256sum < "$archive" | cut -d' ' -f1)" = "$sha256" ] || { echo "$url does not have sha256 $sha256" >&2; exit 1; }
+      # GNU tar and unzip refuse absolute names and names with .., so the archive stays inside the repo folder.
+      # A zip stores local times with no zone, so it is read in UTC, the same on every machine.
+      case "$url" in
+        *.zip) TZ=UTC unzip -q "$archive" -d "$work/repo" ;;
+        *.tar.gz|*.tgz|*.tar.bz2|*.tar.xz) tar -xf "$archive" -C "$work/repo" --no-same-owner ;;
+        *) echo "$folder/pin: $url is not an archive that fetch unpacks" >&2; exit 2 ;;
+      esac
+      # the tree's date is its newest file's, so SOURCE_DATE_EPOCH comes from the release itself
+      date=$(find "$work/repo" -path "$work/repo/.git" -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
+      git -C "$work/repo" -c core.excludesFile=/dev/null add -A -f
+      GIT_AUTHOR_NAME=archive GIT_AUTHOR_EMAIL=archive GIT_COMMITTER_NAME=archive GIT_COMMITTER_EMAIL=archive \
+        GIT_AUTHOR_DATE="@$date +0000" GIT_COMMITTER_DATE="@$date +0000" \
+        git -C "$work/repo" -c commit.gpgSign=false commit -q --no-verify -m "$url"
+    else
+      echo "$folder/pin: set commit, or sha256 for an archive" >&2; exit 2
+    fi
     [ ! -f "$folder/fetch.sh" ] || (cd "$work" && sh "$folder/fetch.sh" "$work/repo/$dir")
     ;;
   check)

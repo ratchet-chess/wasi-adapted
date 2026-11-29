@@ -85,7 +85,10 @@ export interface EngineMeta {
 
 export interface PinFields {
   url: string;
-  commit: string;
+  /** set for a git pin */
+  commit?: string;
+  /** set for an archive pin: the release archive's sha256 */
+  sha256?: string;
   license: string;
   compare: string;
   nodes?: string;
@@ -164,15 +167,18 @@ export function parsePin(path: string): PinFields {
     }
     fields[k] = v;
   }
-  for (const req of ["url", "commit", "license", "compare", "module"]) {
+  for (const req of ["url", "license", "compare", "module"]) {
     if (!fields[req]) throw new Error(`${path}: missing ${req}`);
   }
+  if (!fields.commit === !fields.sha256) throw new Error(`${path}: set commit, or sha256 for an archive`);
+  if (fields.sha256 && !/^[0-9a-f]{64}$/.test(fields.sha256)) throw new Error(`${path}: sha256 must be 64 hex digits`);
   if (fields.compare === "bench" && (!fields.nodes || !/^\d+$/.test(fields.nodes))) {
     throw new Error(`${path}: compare=bench requires numeric nodes`);
   }
   return {
     url: fields.url,
-    commit: fields.commit,
+    ...(fields.commit ? { commit: fields.commit } : {}),
+    ...(fields.sha256 ? { sha256: fields.sha256 } : {}),
     license: fields.license,
     compare: fields.compare,
     nodes: fields.nodes,
@@ -382,7 +388,9 @@ export function buildAdaptedMeta(
   const fidelity: FidelitySummary = {
     status: fidelityStatus,
     headline: fidelityHeadline,
-    referenceOf: `Native binary compiled from commit ${pin.commit.slice(0, 8)}${refSuffix}`,
+    referenceOf: pin.commit
+      ? `Native binary compiled from commit ${pin.commit.slice(0, 8)}${refSuffix}`
+      : `Native binary compiled from the release archive (sha256 ${pin.sha256!.slice(0, 12)})${refSuffix}`,
     ...(sidecar.fidelityNotes ? { notes: sidecar.fidelityNotes } : {}),
   };
 
@@ -401,13 +409,21 @@ export function buildAdaptedMeta(
     originalLicense: pin.license,
     ...(sidecar.originalLicenseNote ? { originalLicenseNote: sidecar.originalLicenseNote } : {}),
     sources: [
-      {
-        label,
-        url: upstreamTreeUrl(pin.url, pin.commit),
-        role: "upstream",
-        commit: pin.commit,
-        note: sidecar.originalLanguage ? `Upstream ${sidecar.originalLanguage} source` : "Upstream source",
-      },
+      pin.commit
+        ? {
+            label,
+            url: upstreamTreeUrl(pin.url, pin.commit),
+            role: "upstream",
+            commit: pin.commit,
+            note: sidecar.originalLanguage ? `Upstream ${sidecar.originalLanguage} source` : "Upstream source",
+          }
+        : {
+            label,
+            url: pin.url,
+            role: "archive",
+            sha256: pin.sha256,
+            note: sidecar.originalLanguage ? `Release archive of the ${sidecar.originalLanguage} source` : "Release archive",
+          },
       {
         label: `${repoShortName(REPO_URL)} (adapted/${slug})`,
         url: adaptationUrl(slug, tag),

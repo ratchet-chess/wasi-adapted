@@ -66,6 +66,44 @@ describe("parsePin", () => {
   });
 });
 
+describe("parsePin for an archive", () => {
+  const ARCHIVE_PIN = VALID_PIN.replace(
+    /url=.*\ncommit=.*/,
+    `url=https://example.org/engine-1.0.tar.gz\nsha256=${"ab".repeat(32)}`,
+  );
+
+  it("takes sha256 in place of commit, and exactly one of them", () => {
+    withTempFolder((dir) => {
+      const p = join(dir, "pin");
+      writeFileSync(p, ARCHIVE_PIN);
+      const parsed = parsePin(p);
+      assert.equal(parsed.sha256, "ab".repeat(32));
+      assert.equal(parsed.commit, undefined);
+
+      writeFileSync(p, `${ARCHIVE_PIN}\ncommit=abc`);
+      assert.throws(() => parsePin(p), /set commit, or sha256/);
+      writeFileSync(p, ARCHIVE_PIN.replace(/sha256=.*/, ""));
+      assert.throws(() => parsePin(p), /set commit, or sha256/);
+      writeFileSync(p, ARCHIVE_PIN.replace(/sha256=.*/, "sha256=abc"));
+      assert.throws(() => parsePin(p), /64 hex digits/);
+    });
+  });
+
+  it("cites the archive and its sha256 as the upstream source", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), ARCHIVE_PIN);
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta()));
+      const { meta } = buildAdaptedMeta(dir, dir);
+      const upstream = meta.sources[0];
+      assert.equal(upstream.role, "archive");
+      assert.equal(upstream.url, "https://example.org/engine-1.0.tar.gz");
+      assert.equal(upstream.sha256, "ab".repeat(32));
+      assert.equal(upstream.commit, undefined);
+      assert.match(meta.fidelity?.referenceOf ?? "", /release archive \(sha256 abababababab\)/);
+    });
+  });
+});
+
 describe("buildAdaptedMeta", () => {
   it("builds valid EngineMeta and rejects invalid sidecars or private path leaks", () => {
     withTempFolder((dir) => {
