@@ -25,12 +25,6 @@
       "result": "6th (15/30; promoted to League 1)",
       "date": "2020-01",
       "kind": "tournament"
-    },
-    {
-      "where": "TCEC Season 18 League 2 (Winter 0.7.5)",
-      "result": "3rd (12/18)",
-      "date": "2020-04",
-      "kind": "tournament"
     }
   ],
   "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its detached search thread, and Threads fixed to 1. Compared with the native build of the Makefile's SSE4.2 target without -Ofast over a position file, with std::stable_sort in both builds for that comparison, because std::sort orders equal move scores differently under libstdc++ and libc++; the released module keeps the engine's own std::sort. Its float net computes without contracted multiply-adds in both builds. Hash capped at 1024 MB.",
