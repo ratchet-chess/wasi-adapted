@@ -11,7 +11,7 @@
   ],
   "originalLanguage": "C++",
   "cpwPage": "Defenchess",
-  "blurb": "Defenchess 2.3 is the last version of Can Cetin and Dogac Eldenk's GPL-licensed C++11 UCI chess engine, which grew from their engine SCTR and won the Fourth Division of TCEC Season 11 at its debut in 2018. It pairs magic bitboards, lazy SMP and aspiration-window PVS with razoring, futility and null-move pruning with verification, ProbCut, singular and check extensions, move-count and SEE pruning and late-move reductions, with killer, counter-move and counter-move histories, and a hand-crafted tapered evaluation of mobility, pawn structure, passed pawns, threats and king safety, tuned by Texel's method. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "blurb": "Defenchess 2.3 is the last version of Can Cetin and Dogac Eldenk's GPL-licensed C++11 UCI chess engine, which grew from their engine SCTR and first played TCEC in 2018. Its 2.3 development build won the Season 17 Qualification League and placed second in League 2. It pairs magic bitboards, lazy SMP and aspiration-window PVS with razoring, futility and null-move pruning with verification, ProbCut, singular and check extensions, move-count and SEE pruning and late-move reductions, with killer, counter-move and counter-move histories, and a hand-crafted tapered evaluation of mobility, pawn structure, passed pawns, threats and king safety, tuned by Texel's method. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
   "results": [
     {
       "where": "TCEC Season 17 Qualification League (Defenchess 2.3_dev)",
