@@ -1,0 +1,188 @@
+diff --git a/Source/misc.cpp b/Source/misc.cpp
+index 3c00d31..e004d10 100644
+--- a/Source/misc.cpp
++++ b/Source/misc.cpp
+@@ -100,7 +100,9 @@ void* memory::map(FD fd, mem_map& map)
+ #else
+ 	map = size_tb(fd);
+ 	void* data = mmap(nullptr, map, PROT_READ, MAP_SHARED, fd, 0);
+-	madvise(data, map, MADV_RANDOM);
++#ifndef __wasi__
++	madvise(data, map, MADV_RANDOM); // UCI over WASI: wasi-libc's mmap emulation has no madvise
++#endif
+ 	return data == MAP_FAILED ? nullptr : data;
+ #endif
+ }
+diff --git a/Source/search.cpp b/Source/search.cpp
+index 9ee7258..4df1fd9 100644
+--- a/Source/search.cpp
++++ b/Source/search.cpp
+@@ -26,6 +26,12 @@
+ #include "move.h"
+ #include "attack.h"
+ #include "trans.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether a go began this search, and not the bench
++bool uciWasiFromGo = false;
++#endif
+ #include "eval.h"
+ #include "uci.h"
+ #include "search.h"
+@@ -163,6 +169,22 @@ namespace expiration
+ 		if (++thread.chrono.hits < thread.chrono.hit_threshold)
+ 			return false;
+ 		thread.chrono.hits = 0;
++
++#ifdef __wasi__
++		// UCI over WASI: the search hears its input at its clock check, through the helper, which answers isready
++		// itself; a stop and a ponderhit do what the UCI loop's did
++
++		const bool unbounded{ uci::infinite || (thread.chrono.movetime.infinite() && uci::limit.nodes == lim::nodes
++			&& uci::limit.dt == lim::dt && !uci::limit.mate) };
++		const int heard{ uci_poll(unbounded) };
++		if (heard & UCI_STOP)
++		{
++			uci::infinite = false;
++			return true;
++		}
++		if (heard & UCI_PONDERHIT)
++			uci::infinite = false;
++#endif
+ 		if (uci::infinite)
+ 			return false;
+ 		if (thread.get_nodes() >= uci::limit.nodes)
+@@ -1016,6 +1038,18 @@ void search::start(thread_pool& threads, timemanage::move_time movetime)
+ 	// concluding the search and displaying the best move
+ 
+ 	bench += threads.thread[0]->get_nodes();
++#ifdef __wasi__
++	// UCI over WASI: a finished infinite or ponder search waits in the helper for its stop or ponderhit
++
++	while (uciWasiFromGo && uci::infinite && !uci::stop)
++	{
++		const int heard{ uci_wait() };
++		if (heard & UCI_STOP)
++			uci::stop = true;
++		if (heard & (UCI_STOP | UCI_PONDERHIT))
++			uci::infinite = false;
++	}
++#endif
+ 	uci::info_bestmove(threads.get_bestmove());
+ 	uci::stop = true;
+ }
+\ No newline at end of file
+diff --git a/Source/trans.cpp b/Source/trans.cpp
+index 998744d..fb17319 100644
+--- a/Source/trans.cpp
++++ b/Source/trans.cpp
+@@ -118,6 +118,9 @@ std::size_t trans::create(std::size_t megabytes)
+ 	// then compute how many entries fit into the given megabytes
+ 
+ 	std::size_t entries{ 1ULL << 17 };
++#if defined(__wasi__)
++	table.reset(); // UCI over WASI: a module's memory never shrinks, so the old table is freed first
++#endif
+ 	static_assert((1ULL << 17) * sizeof(hash) == 2 * (1ULL << 20));
+ 	for (; entries <= entries_max / 2; entries <<= 1);
+ 
+@@ -140,6 +143,11 @@ std::size_t trans::create(std::size_t megabytes)
+ 
+ 	size = entries;
+ 	mask = entries - slots;
++#if defined(__wasi__)
++	// UCI over WASI: natively a table this large comes from fresh zeroed pages; a module's allocator can return the
++	// old table's memory, so the new one is zeroed, as the native build finds it
++	std::memset(table.get(), 0, entries * sizeof(hash));
++#endif
+ 	verify(hashfull() == 0ULL);
+ 	return (entries * sizeof(hash)) >> 20;
+ }
+diff --git a/Source/uci.cpp b/Source/uci.cpp
+index d0c1864..8bb7cce 100644
+--- a/Source/uci.cpp
++++ b/Source/uci.cpp
+@@ -29,6 +29,11 @@
+ #include "movegen.h"
+ #include "board.h"
+ #include "uci.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++extern bool uciWasiFromGo; // UCI over WASI: in search.cpp
++#endif
+ 
+ // values depending on the 'setoption' command
+ 
+@@ -260,10 +265,19 @@ namespace uci
+ 			<< "id name Monolith " << version_number
+ 			<< "\nid author Jonas Mayr\n"
+ 
++#ifdef __wasi__
++			// UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++			<< "\noption name Threads type spin default " << thread_cnt << " min 1 max 1"
++#else
+ 			<< "\noption name Threads type spin default " << thread_cnt << " min 1 max " << lim::threads
++#endif
+ 			<< "\noption name SMP type combo default " << smp(use_abdada) << " var " << smp(true) << " var " << smp(false)
+ 			<< "\noption name Ponder type check default " << boolean(ponder)
++#ifdef __wasi__
++			<< "\noption name Hash type spin default " << hash_size << " min 2 max 1024"
++#else
+ 			<< "\noption name Hash type spin default " << hash_size << " min 2 max " << lim::hash
++#endif
+ 			<< "\noption name Clear Hash type button"
+ 
+ 			<< "\noption name UCI_Chess960 type check default " << boolean(chess960)
+@@ -309,7 +323,11 @@ namespace uci
+ 
+ 		if (name == "Hash")
+ 		{
++#ifdef __wasi__
++			hash_size = hash_table.create(std::min(std::max(std::stoi(value), 2), 1024)); // UCI over WASI: its maximum
++#else
+ 			hash_size = hash_table.create(std::max(std::stoi(value), 2));
++#endif
+ 		}
+ 		else if (name == "Clear Hash")
+ 		{
+@@ -318,6 +336,9 @@ namespace uci
+ 		else if (name == "Threads")
+ 		{
+ 			thread_cnt = std::max(std::stoi(value), 1);
++#ifdef __wasi__
++			thread_cnt = 1; // UCI over WASI: a module starts no thread
++#endif
+ 			threads.resize(thread_cnt);
+ 			threads.start_all();
+ 		}
+@@ -414,7 +435,14 @@ namespace uci
+ 			// starting the search if there is no book move
+ 
+ 			bk.hit = false;
++#ifdef __wasi__
++			// UCI over WASI: the search runs on the UCI thread, and polls the helper for its input
++			uciWasiFromGo = true;
++			search::start(threads, movetime);
++			uciWasiFromGo = false;
++#else
+ 			threads.thread[0]->std_thread = std::thread{ search::start, std::ref(threads), movetime };
++#endif
+ 		}
+ 	}
+ 
+@@ -527,7 +555,13 @@ void uci::loop()
+ 
+ 	do // communication loop
+ 	{
++#ifdef __wasi__
++		// UCI over WASI: the helper owns stdin, and gives each line without its line end; the end of input quits
++		const char* line{ uci_getline() };
++		command = line ? line : "quit";
++#else
+ 		std::getline(std::cin, command);
++#endif
+ 		std::istringstream input{ command };
+ 		input >> token;
+ 

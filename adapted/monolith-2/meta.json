@@ -1,0 +1,110 @@
+{
+  "name": "Monolith",
+  "version": "2",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-04-19",
+  "year": 2020,
+  "originalAuthors": [
+    "Jonas Mayr"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "v2",
+  "cpwPage": "Monolith",
+  "blurb": "Monolith 2 is the April 2020 release of Jonas Mayr's GPL-licensed C++17 UCI chess engine, first released in 2017, that took third place in the TCEC Season 18 qualification league the next month. It pairs fancy magic bitboards and aspiration-window PVS, with simplified ABDADA across threads natively, with mate distance, static null-move and null-move pruning, razoring, late-move, futility, history and SEE pruning, singular, check, recapture and pawn-push extensions and table-driven late-move reductions with killer, counter-move, history, counter-move history and follow-up history ordering, and a Texel-tuned tapered evaluation of mobility, outposts, king safety and pawn structure over a king-pawn hash. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 18 Qualification League (Monolith 2)",
+      "result": "3rd (11½/18; promoted to League 3)",
+      "date": "2020-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its search thread, and Threads fixed to 1. Its search stops by a C++ exception, on WebAssembly exception handling, which the module declares. Compared with the native popcnt build over a position file, because its bench is a UCI command. No Syzygy tablebases and no book file; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Fancy Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for sliding attacks, with an optional PEXT build natively."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows, and simplified ABDADA across threads natively."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "Alpha and beta are bounded by the shortest mates still possible, in the search and quiescence."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null-Move Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns at low depths."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A reduction of 2 plus a fifth of the depth, more when the eval is far above beta."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Quiet Move Pruning",
+      "group": "Search",
+      "implementation": "Late-move, futility, history and SEE pruning of quiet moves at shallow depths."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Other Extensions",
+      "group": "Search",
+      "implementation": "Singular extensions of the hash move, with check, recapture and pawn-push extensions."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A table by depth and move count, adjusted for node type, histories and escapes."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search finds a move to try first where the hash table has none."
+    },
+    {
+      "key": "History_Heuristic#CMHist",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Killers, counter-moves, and butterfly, counter-move and follow-up histories; captures by MVV-LVA and SEE."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Buckets of four entries with bound, depth and age, aligned on 2 MB natively."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "King-Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "A per-thread cache of king and pawn structure terms."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Mobility, outposts, open files, king shield, storm and attacks, passed and weak pawns, tapered by phase."
+    },
+    {
+      "key": "Texel's_Tuning_Method",
+      "label": "Texel's Tuning",
+      "group": "Evaluation",
+      "implementation": "Its own Texel tuner fitted the evaluation weights."
+    }
+  ]
+}

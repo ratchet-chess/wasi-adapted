@@ -1,0 +1,8 @@
+# Monolith 2, by Jonas Mayr. Its files state the GPL, version 3 or any later version.
+url=https://github.com/cimarronOST/Monolith
+commit=a193f86b8e2d4b0f3b1407c9adc898343b29adc0
+license=GPL-3.0-or-later
+module=monolith.wasm
+# Its bench is a UCI command, with no command line to start it.
+compare=positions
+go="depth 13"
