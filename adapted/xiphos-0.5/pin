@@ -1,0 +1,12 @@
+# Xiphos 0.5, by Milos Tatarevic. Its files state GPL version 3 or any later version. TCEC Season 15 played a build
+# named 0.5.2, which no public commit names; v0.5 is its nearest release.
+url=https://github.com/milostatarevic/xiphos
+commit=54a5ce3202138ef308bed7b14bd4e72db1f824b8
+license=GPL-3.0-or-later
+module=xiphos.wasm
+# It has no bench. It seeds its hash keys from the clock and draws them from the C library's rand(), whose
+# sequence differs between glibc and wasi-libc, so the two builds are compared with keys of their own from a fixed
+# seed in both.
+compare=positions
+gate=random-keys.patch
+go="depth 16"
