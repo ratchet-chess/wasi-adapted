@@ -26,8 +26,10 @@
 # A build sees WASI_SDK; CC_WASI and CXX_WASI, its compilers for the module; HELPER, the helper's folder;
 # HELPER_O, the C helper's object; WRAP, the link flag that makes a missed thread start fail; RUST_NIGHTLY, the
 # folder of the dated nightly Rust, and ZIG_0_17, the folder of the second Zig, which a build puts on PATH where it
-# needs one; and JOBS. A module with threads (uci-over-wasi's docs/uci-over-wasi.md § Threads) uses CC_WASI_THREADS,
-# CXX_WASI_THREADS, HELPER_O_THREADS and THREADS_LINK, its link flags but the memory's maximum, and no WRAP.
+# needs one; JOBS; and SOURCE_DATE_EPOCH, the pinned commit's committer date, so a compiler's __DATE__ and __TIME__
+# are the same in every build. A module with threads (uci-over-wasi's docs/uci-over-wasi.md § Threads) uses
+# CC_WASI_THREADS, CXX_WASI_THREADS, HELPER_O_THREADS and THREADS_LINK, its link flags but the memory's maximum, and
+# no WRAP.
 # The toolchains come from tools/toolchains.sh unless WASI_SDK is already set. State is in tmp/adapted/.
 # The compilers record the checkout's path as /uci-over-wasi: CC_WASI and CXX_WASI through -ffile-prefix-map, rustc
 # through RUSTC_WRAPPER (tools/rustc-remap.sh), Go through GOFLAGS=-trimpath, so a module is the same file in any
@@ -73,6 +75,8 @@ case "$cmd" in
     ;;
   check)
     [ -d "$work/repo" ] || { echo "run: tools/adapted.sh fetch $2" >&2; exit 2; }
+    SOURCE_DATE_EPOCH=$(git -C "$work/repo" log -1 --format=%ct)
+    export SOURCE_DATE_EPOCH
     [ -z "$gate" ] || [ "$compare" = positions ] || { echo "$folder/pin: gate needs compare=positions" >&2; exit 2; }
     [ -n "$module" ] || { echo "$folder/pin: module is not set" >&2; exit 2; }
     [ "$compare" != bench ] || [ -n "$nodes" ] || { echo "$folder/pin: compare=bench needs nodes" >&2; exit 2; }
