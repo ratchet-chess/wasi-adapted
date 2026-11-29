@@ -1,0 +1,323 @@
+diff --git a/Fathom/src/stdendian.h b/Fathom/src/stdendian.h
+index cd0e317..0d4f769 100644
+--- a/Fathom/src/stdendian.h
++++ b/Fathom/src/stdendian.h
+@@ -69,7 +69,8 @@
+ #endif
+ 
+ /* Linux / GLIBC */
+-#if defined(__linux__) || defined(__GLIBC__) || defined(__CYGWIN__)
++/* UCI over WASI: wasi-libc has the same endian.h and byteswap.h. */
++#if defined(__linux__) || defined(__GLIBC__) || defined(__CYGWIN__) || defined(__wasi__)
+ #include <endian.h>
+ #include <byteswap.h>
+ #define __ENDIAN_DEFINED        1
+diff --git a/Source/com.cpp b/Source/com.cpp
+index 982439a..317e157 100644
+--- a/Source/com.cpp
++++ b/Source/com.cpp
+@@ -3,6 +3,9 @@
+ #include "logging.hpp"
+ #include "searcher.hpp"
+ #include "transposition.hpp"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ namespace COM {
+ 
+@@ -37,7 +40,13 @@ namespace COM {
+ 
+     void readLine() {
+         command.clear();
++#ifdef __wasi__
++        // UCI over WASI: the helper owns stdin, and gives each line without its line end; the end of input quits
++        const char * line = uci_getline();
++        command = line ? line : "quit";
++#else
+         std::getline(std::cin, command);
++#endif
+         Logging::LogIt(Logging::logInfo) << "Received command : " << command;
+     }
+ 
+@@ -94,8 +103,18 @@ namespace COM {
+     }
+ 
+     void thinkAsync(State st, TimeType forcedMs) { // fork a future that runs a synchorous search, if needed send returned move to GUI
++#ifdef __wasi__
++        // UCI over WASI: the search runs on the UCI thread, and polls the helper for its input
++        auto think = [st,forcedMs] {
++#else
+         f = std::async(std::launch::async, [st,forcedMs] {
++#endif
+             COM::move = COM::thinkUntilTimeUp(forcedMs);
++#ifdef __wasi__
++            // UCI over WASI: a finished ponder or infinite search waits in the helper for its ponderhit or stop
++            while ((TimeMan::isUCIPondering || TimeMan::isUCIAnalysis) && !ThreadPool::instance().main().uciWasiStopped)
++                ThreadPool::instance().main().uciWasiHeard(uci_wait());
++#endif
+             const PVList & pv = ThreadPool::instance().main().getData().pv; ///@todo take PV from the deepest thread not main ???
+             COM::ponderMove = INVALIDMOVE;
+             if ( pv.size() > 1) {
+@@ -120,7 +139,12 @@ namespace COM {
+             }
+             Logging::LogIt(Logging::logInfo) << "Putting state to none (state " << st << ")";
+             state = st_none;
++#ifdef __wasi__
++        };
++        think();
++#else
+         });
++#endif
+     }
+ 
+     Move moveFromCOM(std::string mstr) { // copy string on purpose
+diff --git a/Source/logging.hpp b/Source/logging.hpp
+index 74b1dee..1f53992 100644
+--- a/Source/logging.hpp
++++ b/Source/logging.hpp
+@@ -53,6 +53,12 @@ std::string backtrace() {
+     return "";
+ }
+ 
++#elif defined __wasi__
++// UCI over WASI: WebAssembly has no backtrace to print
++inline std::string backtrace(){
++    return "";
++}
++
+ #endif
+ 
+ /* A little logging facility
+diff --git a/Source/moveGen.cpp b/Source/moveGen.cpp
+index 6300ef7..38d5b87 100644
+--- a/Source/moveGen.cpp
++++ b/Source/moveGen.cpp
+@@ -24,12 +24,24 @@ void initCaslingPermHashTable(const Position & p){
+     // works also for FRC !
+     const std::lock_guard<std::mutex> lock(castlePermHashTableMutex); // this function must be thread safe !!!
+     castlePermHashTable.fill(C_all);
++#ifdef __wasi__
++    // UCI over WASI: a square with no castling right is INVALIDSQUARE, -1, whose write lands outside the table; in a
++    // module it traps, so only valid squares are written
++    auto set = [](Square s, CastlingRights r){ if (s >= 0) castlePermHashTable[s] = r; };
++    set(p.rooksInit[Co_White][CT_OOO], C_all_but_wqs);
++    set(p.kingInit[Co_White],          C_all_but_w);
++    set(p.rooksInit[Co_White][CT_OO],  C_all_but_wks);
++    set(p.rooksInit[Co_Black][CT_OOO], C_all_but_bqs);
++    set(p.kingInit[Co_Black],          C_all_but_b);
++    set(p.rooksInit[Co_Black][CT_OO],  C_all_but_bks);
++#else
+     castlePermHashTable[p.rooksInit[Co_White][CT_OOO]]  = C_all_but_wqs;
+     castlePermHashTable[p.kingInit[Co_White]]           = C_all_but_w;
+     castlePermHashTable[p.rooksInit[Co_White][CT_OO]]   = C_all_but_wks;
+     castlePermHashTable[p.rooksInit[Co_Black][CT_OOO]]  = C_all_but_bqs;
+     castlePermHashTable[p.kingInit[Co_Black]]           = C_all_but_b;
+     castlePermHashTable[p.rooksInit[Co_Black][CT_OO]]   = C_all_but_bks;
++#endif
+ }
+ 
+ namespace{
+diff --git a/Source/option.cpp b/Source/option.cpp
+index 503879c..a9e9b57 100644
+--- a/Source/option.cpp
++++ b/Source/option.cpp
+@@ -89,8 +89,14 @@ namespace Options {
+        _keys.push_back(KeyBase(k_int,   w_spin,  "Level"                       , &DynamicConfig::level                          , (unsigned int)0  , (unsigned int)100 ));
+        _keys.push_back(KeyBase(k_bool,  w_check, "UCI_LimitStrength"           , &DynamicConfig::limitStrength                  , false            , true ));
+        _keys.push_back(KeyBase(k_int,   w_spin,  "UCI_Elo"                     , &DynamicConfig::strength                       , (int)500         , (int)2800 ));
++#ifdef __wasi__
++       // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++       _keys.push_back(KeyBase(k_int,   w_spin,  "Hash"                        , &DynamicConfig::ttSizeMb                       , (unsigned int)1  , (unsigned int)1024                  , &TT::initTable));
++       _keys.push_back(KeyBase(k_int,   w_spin,  "Threads"                     , &DynamicConfig::threads                        , (unsigned int)1  , (unsigned int)1                     , std::bind(&ThreadPool::setup, &ThreadPool::instance())));
++#else
+        _keys.push_back(KeyBase(k_int,   w_spin,  "Hash"                        , &DynamicConfig::ttSizeMb                       , (unsigned int)1  , (unsigned int)256000                , &TT::initTable));
+        _keys.push_back(KeyBase(k_int,   w_spin,  "Threads"                     , &DynamicConfig::threads                        , (unsigned int)1  , (unsigned int)256                   , std::bind(&ThreadPool::setup, &ThreadPool::instance())));
++#endif
+        _keys.push_back(KeyBase(k_bool,  w_check, "UCI_Chess960"                , &DynamicConfig::FRC                            , false            , true ));
+        _keys.push_back(KeyBase(k_bool,  w_check, "Ponder"                      , &DynamicConfig::UCIPonder                      , false            , true ));
+        _keys.push_back(KeyBase(k_bool,  w_check, "MateFinder"                  , &DynamicConfig::mateFinder                     , false            , true ));
+diff --git a/Source/searcher.cpp b/Source/searcher.cpp
+index 9a84ac8..89b0f46 100644
+--- a/Source/searcher.cpp
++++ b/Source/searcher.cpp
+@@ -1,6 +1,17 @@
+ #include "searcher.hpp"
+ 
+ #include "logging.hpp"
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++void Searcher::uciWasiHeard(int heard){
++    if (heard & UCI_STOP) {
++        uciWasiStopped = true;
++        ThreadPool::instance().stop();
++    }
++    if (heard & UCI_PONDERHIT) TimeMan::isUCIPondering = false;
++}
++#endif
+ 
+ TimeType Searcher::getCurrentMoveMs() {
+     if (TimeMan::isUCIPondering || TimeMan::isUCIAnalysis) {
+@@ -78,6 +89,14 @@ bool   Searcher::isMainThread()const {
+     return id() == 0 ;
+ }
+ 
++#ifdef __wasi__
++// UCI over WASI: a module starts no thread, so a searcher has no idle thread; the main one searches on the UCI thread
++Searcher::Searcher(size_t n):_index(n),_exit(false),_searching(false){
++    startTime   = Clock::now();
++}
++
++Searcher::~Searcher(){}
++#else
+ Searcher::Searcher(size_t n):_index(n),_exit(false),_searching(true),_stdThread(&Searcher::idleLoop, this){
+     startTime   = Clock::now();
+     wait();
+@@ -89,6 +108,7 @@ Searcher::~Searcher(){
+     Logging::LogIt(Logging::logInfo) << "Waiting for workers to join...";
+     _stdThread.join();
+ }
++#endif
+ 
+ void Searcher::setData(const ThreadData & d){
+     _data = d; // this is a copy
+diff --git a/Source/searcher.hpp b/Source/searcher.hpp
+index 0e40f20..cb0027e 100644
+--- a/Source/searcher.hpp
++++ b/Source/searcher.hpp
+@@ -15,6 +15,14 @@
+  */
+ struct Searcher{
+     bool stopFlag = true;
++#ifdef __wasi__
++    // UCI over WASI: whether a stop ended this search, and whether it polls the helper yet: from depth 2, so a stop
++    // finds a move
++    bool uciWasiStopped = false;
++    bool uciWasiPolls = false;
++    // UCI over WASI: what the UCI loop's stop and ponderhit did, for what the helper heard
++    void uciWasiHeard(int heard);
++#endif
+     MoveDifficultyUtil::MoveDifficulty moveDifficulty = MoveDifficultyUtil::MD_std;
+     TimeType currentMoveMs = 777;
+     
+diff --git a/Source/searcherDriver.cpp b/Source/searcherDriver.cpp
+index 3f2e432..394a11f 100644
+--- a/Source/searcherDriver.cpp
++++ b/Source/searcherDriver.cpp
+@@ -44,6 +44,10 @@ PVList Searcher::search(const Position & p, Move & m, DepthType & d, ScoreType &
+     d=std::max((DepthType)1,Skill::enabled()?std::min(d,Skill::limitedDepth()):d);
+ 
+     stopFlag = false;
++#ifdef __wasi__
++    uciWasiStopped = false;
++    uciWasiPolls = false;
++#endif
+     moveDifficulty = MoveDifficultyUtil::MD_std;
+     startTime = Clock::now();
+ 
+@@ -141,6 +145,9 @@ PVList Searcher::search(const Position & p, Move & m, DepthType & d, ScoreType &
+                 if ( depth > 1){
+                     TimeMan::maxNodes = maxNodes; // restore real value
+                     startLock.store(false);
++#ifdef __wasi__
++                    uciWasiPolls = true; // UCI over WASI: depth 1 has given a move
++#endif
+                 }
+             } 
+             Logging::LogIt(Logging::logInfo) << "Thread " << id() << " searching depth " << (int)depth;
+diff --git a/Source/searcherPVS.hpp b/Source/searcherPVS.hpp
+index f254d52..f4bc028 100644
+--- a/Source/searcherPVS.hpp
++++ b/Source/searcherPVS.hpp
+@@ -1,6 +1,9 @@
+ #pragma once
+ 
+ #include "definition.hpp"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ #include "dynamicConfig.hpp"
+ #include "egt.hpp"
+@@ -23,6 +26,13 @@ ScoreType Searcher::pvs(ScoreType alpha, ScoreType beta, const Position & p, Dep
+         static int periodicCheck = 0;
+         if ( periodicCheck == 0 ){
+             periodicCheck = (TimeMan::maxNodes > 0) ? std::min(TimeMan::maxNodes/PERIODICCHECK,PERIODICCHECK) : PERIODICCHECK;
++#ifdef __wasi__
++            // UCI over WASI: the main thread hears its input here, through the helper, which answers isready itself
++            if ( uciWasiPolls ){
++                uciWasiHeard(uci_poll(TimeMan::isUCIPondering || TimeMan::isUCIAnalysis));
++                if (stopFlag) return STOPSCORE;
++            }
++#endif
+             const Counter nodeCount = ThreadPool::instance().counter(Stats::sid_nodes) + ThreadPool::instance().counter(Stats::sid_qnodes);
+             if ( TimeMan::maxNodes > 0 && nodeCount > TimeMan::maxNodes) { 
+                 stopFlag = true; 
+diff --git a/Source/smp.cpp b/Source/smp.cpp
+index 8ba2a28..ba538ec 100644
+--- a/Source/smp.cpp
++++ b/Source/smp.cpp
+@@ -19,6 +19,9 @@ ThreadPool::~ThreadPool(){
+ }
+ 
+ void ThreadPool::setup(){
++#ifdef __wasi__
++    DynamicConfig::threads = 1; // UCI over WASI: a module starts no thread
++#endif
+     assert(DynamicConfig::threads > 0);
+     Logging::LogIt(Logging::logInfo) << "Using " << DynamicConfig::threads << " threads";
+     resize(0);
+diff --git a/Source/tools.hpp b/Source/tools.hpp
+index 5298556..82f7b40 100644
+--- a/Source/tools.hpp
++++ b/Source/tools.hpp
+@@ -22,6 +22,12 @@ std::string ToString(const Position::Material & mat);
+ 
+ template< typename F, typename... Arguments>
+ void threadedWork(F && worker, size_t nbthreads, unsigned long long size, Arguments ... args){
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, so the work is done here, in one part
++    (void)nbthreads;
++    worker(0, size, args...);
++    return;
++#endif
+     std::vector<std::thread> threads(nbthreads);
+     const size_t grainsize = size / nbthreads;
+     size_t work_iter = 0;
+diff --git a/Source/transposition.cpp b/Source/transposition.cpp
+index a0f4935..62aa9c2 100644
+--- a/Source/transposition.cpp
++++ b/Source/transposition.cpp
+@@ -18,6 +18,11 @@ GenerationType curGen = 0;
+ #endif
+ 
+ void initTable(){
++#ifdef __wasi__
++    // UCI over WASI: the Hash option's maximum, and a module's memory never shrinks, so the old table is freed first
++    if (DynamicConfig::ttSizeMb > 1024) DynamicConfig::ttSizeMb = 1024;
++    table.reset();
++#endif
+     Logging::LogIt(Logging::logInfo) << "Init TT" ;
+     Logging::LogIt(Logging::logInfo) << "Entry size " << sizeof(Entry);
+     ttSize = 1024 * powerFloor((DynamicConfig::ttSizeMb * 1024) / (unsigned long long int)sizeof(Entry));
+diff --git a/Source/uci.cpp b/Source/uci.cpp
+index cfc386f..9abe098 100644
+--- a/Source/uci.cpp
++++ b/Source/uci.cpp
+@@ -119,6 +119,15 @@ namespace UCI {
+                             else if (param == "mate")        { int d = 0;  iss >> d; COM::depth = d; DynamicConfig::mateFinder = true; TimeMan::msecPerMove = INFINITETIME; }
+                             else                             { Logging::LogIt(Logging::logGUI) << "info string " << param << " not implemented"; }
+                         }
++#ifdef __wasi__
++                        // UCI over WASI: every go gets a bestmove, so a go with no limit, which the time manager
++                        // rejects, is a go infinite
++                        if (TimeMan::msecPerMove < 0 && !TimeMan::isDynamic && TimeMan::maxNodes == 0
++                            && COM::depth == MAX_DEPTH && !TimeMan::isUCIPondering) {
++                            TimeMan::msecPerMove = INFINITETIME;
++                            TimeMan::isUCIAnalysis = true;
++                        }
++#endif
+                         Logging::LogIt(Logging::logInfo) << "uci search launched";
+                         COM::thinkAsync(COM::st_searching);
+                         Logging::LogIt(Logging::logInfo) << "uci async started";

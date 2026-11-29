@@ -1,0 +1,10 @@
+# Minic 2.46, by Vivien Clauzon. Its LICENSE is the GPL, version 3, and no file names a later version. It speaks
+# UCI and XBoard. It has no net: its NNUE work began after this tag.
+url=https://github.com/tryingsomestuff/Minic
+commit=c94eccf3acaec56ac3ea92d6c7d104009d67ab96
+license=GPL-3.0-only
+module=minic.wasm
+# Its bench searches three positions and prints no total, so the module is compared over a position file. Its UCI
+# position command reads six FEN fields, so the file's FENs have their move counters.
+compare=positions
+go="depth 15"

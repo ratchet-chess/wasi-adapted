@@ -1,0 +1,116 @@
+{
+  "name": "Minic",
+  "version": "2.46",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-08-03",
+  "year": 2020,
+  "originalAuthors": [
+    "Vivien Clauzon"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "2.46",
+  "cpwPage": "Minic",
+  "blurb": "Minic 2.46 is the August 2020 release of Vivien Clauzon's GPL-licensed C++14 chess engine for UCI and XBoard, first released in 2018 as a small engine to learn from, and the last before its NNUE line; it took third place in the TCEC Season 19 League 3 that month. It pairs magic bitboards and aspiration-window PVS, after Xiphos, with static null-move, razoring, null-move and ProbCut pruning, internal iterative deepening, late-move, futility, history and SEE pruning, singular extensions with a multi-cut, and table-driven late-move reductions with killer, counter-move, history and counter-move history ordering, and a Texel-tuned tapered evaluation over a material hash table with KPK and endgame knowledge. Adapted to UCI over WASI with its search on the poll helper in place of its search and helper threads.",
+  "results": [
+    {
+      "where": "TCEC Season 19 League 3 (Minic 2.46)",
+      "result": "3rd (11½/18)",
+      "date": "2020-08",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 21 League 3 (Minic 3.06)",
+      "result": "1st (14½/22)",
+      "date": "2021-05",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its asynchronous search, no idle thread per searcher, the hash table cleared without threads, and Threads fixed to 1. A bare go, which its time manager rejects, is read as go infinite. A position with no castling rights writes outside the castling table natively; the module writes only valid squares. Compared with the native build over a position file of full FENs, because its bench prints no total. No Syzygy tablebases and no book file; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS after Xiphos, with aspiration windows from depth 5 that narrow with depth."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null-Move Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns at low depths."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides shallow nodes far below alpha."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning, skipped where the hash table already holds a score below beta."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Captures that hold a raised beta at a reduced depth cut the node."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search finds a move to try first in PV and cut nodes with no hash move."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Quiet Move Pruning",
+      "group": "Search",
+      "implementation": "Late-move, futility, history and counter-move history pruning of quiet moves at low depths."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions & Multi-Cut",
+      "group": "Search",
+      "implementation": "A singular hash move is extended, twice when very singular; a cut node returns when another move holds beta."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A logarithmic table, adjusted by histories, node type and whether the eval is improving."
+    },
+    {
+      "key": "History_Heuristic#CMHist",
+      "label": "Histories",
+      "group": "Ordering",
+      "implementation": "Killers, a counter-move, butterfly history and counter-move histories; captures by MVV-LVA and SEE."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Entries with a 32-bit key, bound, depth, score and static eval."
+    },
+    {
+      "key": "Material_Hash_Table",
+      "label": "Material Table",
+      "group": "Tables",
+      "implementation": "A precomputed table of material configurations, with draw and endgame knowledge."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Texel-tuned mobility, king safety, pawn structure, passers and threats, tapered by phase."
+    }
+  ]
+}
