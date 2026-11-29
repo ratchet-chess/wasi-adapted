@@ -1,0 +1,8 @@
+# Weiss 1.2, by Terje Kirstihagen. Its files state the GPL, version 3 or any later version.
+url=https://github.com/TerjeKir/weiss
+commit=f8d625d26f82e6656e348daded9c258413fb83e3
+dir=src
+license=GPL-3.0-or-later
+module=weiss.wasm
+compare=bench
+nodes=39987319

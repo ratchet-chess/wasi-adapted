@@ -1,0 +1,116 @@
+{
+  "name": "Weiss",
+  "version": "1.2",
+  "historical": true,
+  "eval": "hce",
+  "date": "2020-10-17",
+  "year": 2020,
+  "originalAuthors": [
+    "Terje Kirstihagen"
+  ],
+  "originalLanguage": "C",
+  "upstreamTag": "v1.2",
+  "cpwPage": "Weiss",
+  "blurb": "Weiss 1.2 is the October 2020 release of Terje Kirstihagen's GPL-licensed C UCI chess engine, first released in 2019, whose development builds took second place in the TCEC Season 20 League 4 that December. It pairs fancy magic bitboards and aspiration-window PVS with mate distance pruning, razoring, reverse futility, null-move and ProbCut pruning, internal iterative reductions, late-move pruning, singular and check extensions and table-driven late-move reductions with killer and history ordering, and a tuned tapered evaluation of material, piece-square tables, mobility, king safety and pawn structure. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 20 League 4 (Weiss 1.2-dev)",
+      "result": "2nd (12/18; promoted to League 3)",
+      "date": "2020-12",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 20 League 3 (Weiss 1.2-dev)",
+      "result": "6th (10/18)",
+      "date": "2020-12",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper, with the search on the UCI thread in place of its search thread, the hash table cleared without threads, and Threads fixed to 1. Its setjmp and longjmp abort on WebAssembly exception handling, which the module declares. Node counts equal the native popcnt build's full bench. A module has no network, so NoobBook never probes the Chess Cloud Database; no Syzygy tablebases; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Fancy Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for sliding attacks, with an optional PEXT build natively."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows that widen by two thirds on a fail."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "Alpha and beta are bounded by the shortest mates still possible."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "At depth 1, a static eval far below alpha drops into the quiescence search."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "A static eval above beta by a depth-scaled margin returns below depth 7, less when improving."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A reduction of 3 plus a fifth of the depth, more when the eval is far above beta."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "Captures that beat a raised beta in quiescence and then at a reduced depth cut the node."
+    },
+    {
+      "key": "Internal_Iterative_Reductions",
+      "label": "Internal Iterative Reductions",
+      "group": "Search",
+      "implementation": "A node with no hash move from depth 4 is searched one ply shallower, after Rebel's idea."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late Move Pruning",
+      "group": "Search",
+      "implementation": "After a depth-scaled count of quiet moves, only noisy moves are searched."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular & Check Extensions",
+      "group": "Search",
+      "implementation": "The hash move is extended when a lower zero-window search of the others fails low; checks are extended."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "A logarithmic table, less in PV nodes and when improving."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "Two killer moves and a butterfly history for quiet moves; noisy moves by MVV-LVA, bad ones last."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Entries with bound and depth, prefetched before each move is searched."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Tuned material, piece-square, mobility, king safety, passed and weak pawn terms, tapered by phase."
+    }
+  ]
+}

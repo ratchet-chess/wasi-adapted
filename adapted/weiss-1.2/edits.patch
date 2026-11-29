@@ -1,0 +1,214 @@
+diff --git a/noobprobe/noobprobe.c b/noobprobe/noobprobe.c
+index 54d6c47..8a9b80d 100644
+--- a/noobprobe/noobprobe.c
++++ b/noobprobe/noobprobe.c
+@@ -16,6 +16,19 @@
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
++#ifdef __wasi__
++// UCI over WASI: a module has no network, so NoobBook never probes the Chess Cloud Database
++#include "noobprobe.h"
++
++bool noobbook;
++int failedQueries;
++int noobLimit;
++
++bool ProbeNoob(Position *pos, Thread *threads) {
++    (void)pos, (void)threads;
++    return false;
++}
++#else
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <unistd.h>
+@@ -113,3 +126,4 @@ bool ProbeNoob(Position *pos, Thread *threads) {
+ 
+     return failedQueries = 0, true;
+ }
++#endif
+diff --git a/pyrrhic/stdendian.h b/pyrrhic/stdendian.h
+index b8d20db..d799c62 100644
+--- a/pyrrhic/stdendian.h
++++ b/pyrrhic/stdendian.h
+@@ -8,7 +8,8 @@
+ #endif
+ 
+ /* Linux / GLIBC */
+-#if defined(__linux__) || defined(__GLIBC__) || defined(__CYGWIN__)
++/* UCI over WASI: wasi-libc has the same endian.h and byteswap.h. */
++#if defined(__linux__) || defined(__GLIBC__) || defined(__CYGWIN__) || defined(__wasi__)
+ #include <endian.h>
+ #include <byteswap.h>
+ #define __ENDIAN_DEFINED        1
+diff --git a/search.c b/search.c
+index 695f31b..0c7dfab 100644
+--- a/search.c
++++ b/search.c
+@@ -25,6 +25,9 @@
+ 
+ #include "pyrrhic/tbprobe.h"
+ #include "noobprobe/noobprobe.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ #include "bitboard.h"
+ #include "board.h"
+ #include "evaluate.h"
+@@ -627,7 +630,13 @@ void SearchPosition(Position *pos, Thread *threads) {
+ conclusion:
+ 
+     // Wait for 'stop' in infinite search
++#ifdef __wasi__
++    // UCI over WASI: in the helper, which hears the stop
++    while (Limits.infinite && !ABORT_SIGNAL)
++        if (uci_wait() & UCI_STOP) ABORT_SIGNAL = true;
++#else
+     if (Limits.infinite) Wait(threads, &ABORT_SIGNAL);
++#endif
+ 
+     // Signal any extra threads to stop and wait for them
+     ABORT_SIGNAL = true;
+diff --git a/time.c b/time.c
+index 80c7f8a..c985708 100644
+--- a/time.c
++++ b/time.c
+@@ -19,6 +19,9 @@
+ #include "search.h"
+ #include "time.h"
+ #include "types.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ 
+ // Decide how much time to spend this turn
+@@ -60,6 +63,16 @@ void InitTimeManagement() {
+ // Check time situation
+ bool OutOfTime(Thread *thread) {
+ 
++#ifdef __wasi__
++    // UCI over WASI: the search runs on the UCI thread, so the main thread hears its input here, every 4096 nodes,
++    // through the helper, which answers isready itself. A stop sets ABORT_SIGNAL, as UCIStop did.
++    if ((thread->pos.nodes & 4095) == 4095 && thread->index == 0) {
++        bool unbounded = Limits.infinite || (!Limits.timelimit && Limits.depth == MAXDEPTH - 1 && !Limits.mate);
++        if (uci_poll(unbounded) & UCI_STOP)
++            ABORT_SIGNAL = true;
++    }
++#endif
++
+     return (thread->pos.nodes & 4095) == 4095
+         && thread->index == 0
+         && Limits.timelimit
+diff --git a/transposition.c b/transposition.c
+index 9843b9d..1646768 100644
+--- a/transposition.c
++++ b/transposition.c
+@@ -101,6 +101,11 @@ void ClearTT(Thread *threads) {
+ 
+     if (!TT.dirty) return;
+ 
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, so each part is cleared in turn
++    for (int i = 0; i < threads->count; ++i)
++        ThreadClearTT(&threads[i]);
++#else
+     // Spawn each thread to clear a part of the TT each
+     for (int i = 0; i < threads->count; ++i)
+         pthread_create(&threads->pthreads[i], NULL, &ThreadClearTT, &threads[i]);
+@@ -108,6 +113,7 @@ void ClearTT(Thread *threads) {
+     // Wait for them to finish
+     for (int i = 0; i < threads->count; ++i)
+         pthread_join(threads->pthreads[i], NULL);
++#endif
+ 
+     TT.dirty = false;
+ }
+diff --git a/uci.c b/uci.c
+index 1bf57ca..51c5dcc 100644
+--- a/uci.c
++++ b/uci.c
+@@ -74,8 +74,12 @@ INLINE void UCIGo(Engine *engine, char *str) {
+     ABORT_SIGNAL = false;
+     InitTT(engine->threads);
+     ParseTimeControl(str, engine->pos.stm);
++#ifdef __wasi__
++    BeginSearch(engine); // UCI over WASI: the search runs on the UCI thread, and polls the helper for its input
++#else
+     pthread_create(&engine->threads->pthreads[0], NULL, &BeginSearch, engine);
+     pthread_detach(engine->threads->pthreads[0]);
++#endif
+ }
+ 
+ // Parses a 'position' and sets up the board
+@@ -113,6 +117,9 @@ static void UCISetOption(Engine *engine, char *str) {
+     if (OptionName(str, "Hash")) {
+ 
+         TT.requestedMB = atoi(OptionValue(str));
++#ifdef __wasi__
++        if (TT.requestedMB > 1024) TT.requestedMB = 1024; // UCI over WASI: the Hash option's maximum
++#endif
+ 
+         printf("Hash will use %" PRI_SIZET "MB after next 'isready'.\n", TT.requestedMB);
+ 
+@@ -121,7 +128,11 @@ static void UCISetOption(Engine *engine, char *str) {
+ 
+         free(engine->threads->pthreads);
+         free(engine->threads);
++#ifdef __wasi__
++        engine->threads = InitThreads(1); // UCI over WASI: a module starts no thread
++#else
+         engine->threads = InitThreads(atoi(OptionValue(str)));
++#endif
+ 
+         printf("Search will use %d threads.\n", engine->threads->count);
+ 
+@@ -148,8 +159,14 @@ static void UCISetOption(Engine *engine, char *str) {
+ static void UCIInfo() {
+     printf("id name %s\n", NAME);
+     printf("id author Terje Kirstihagen\n");
++#ifdef __wasi__
++    // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++    printf("option name Hash type spin default %d min %d max %d\n", DEFAULTHASH, MINHASH, 1024);
++    printf("option name Threads type spin default %d min %d max %d\n", 1, 1, 1);
++#else
+     printf("option name Hash type spin default %d min %d max %d\n", DEFAULTHASH, MINHASH, MAXHASH);
+     printf("option name Threads type spin default %d min %d max %d\n", 1, 1, 2048);
++#endif
+     printf("option name SyzygyPath type string default <empty>\n");
+     printf("option name NoobBook type check default false\n");
+     printf("option name NoobBookLimit type spin default 0 min 0 max 1000\n");
+diff --git a/uci.h b/uci.h
+index 8ef3e3f..4efc37e 100644
+--- a/uci.h
++++ b/uci.h
+@@ -23,6 +23,9 @@
+ 
+ #include "board.h"
+ #include "threads.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ 
+ #define NAME "Weiss 1.2"
+@@ -59,10 +62,19 @@ INLINE bool GetInput(char *str) {
+ 
+     memset(str, 0, INPUT_SIZE);
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin, and gives each line without its line end
++    const char *line = uci_getline();
++    if (line == NULL)
++        return false;
++
++    snprintf(str, INPUT_SIZE, "%s", line);
++#else
+     if (fgets(str, INPUT_SIZE, stdin) == NULL)
+         return false;
+ 
+     str[strcspn(str, "\r\n")] = '\0';
++#endif
+ 
+     return true;
+ }
