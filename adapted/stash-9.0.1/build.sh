@@ -8,6 +8,6 @@ if [ "$kind" = native ]; then
 else
   # -include stdlib.h: the sources call atoi, malloc and free without <stdlib.h>, which glibc's headers
   # include for them and wasi-libc's do not
-  make -C "$tree" -j"$JOBS" CC="$WASI_SDK/bin/wasm32-wasip1-clang" NAME="$out" \
+  make -C "$tree" -j"$JOBS" CC="$CC_WASI" NAME="$out" \
     EXT_OFLAGS="-include stdlib.h -I$HELPER" EXT_LFLAGS="$HELPER_O -Wl,-z,stack-size=4194304 $WRAP"
 fi

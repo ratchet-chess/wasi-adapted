@@ -6,6 +6,6 @@ if [ "$kind" = native ]; then
   # no ARCH: the Makefile then adds no machine flags; x86-64 and gnu17, whatever the compiler's defaults are
   make -C "$tree" -j"$JOBS" CC="cc -march=x86-64 -std=gnu17" NAME="$out"
 else
-  make -C "$tree" -j"$JOBS" CC="$WASI_SDK/bin/wasm32-wasip1-clang" NAME="$out" \
+  make -C "$tree" -j"$JOBS" CC="$CC_WASI" NAME="$out" \
     EXT_OFLAGS="-I$HELPER" EXT_LFLAGS="$HELPER_O -Wl,-z,stack-size=4194304 $WRAP"
 fi

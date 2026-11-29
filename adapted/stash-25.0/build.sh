@@ -8,6 +8,6 @@ if [ "$kind" = native ]; then
   make -C "$tree/src" -j"$JOBS" CC="cc -march=x86-64 -std=gnu17" native=no EXE="$out"
 else
   # LDFLAGS on the command line replaces the Makefile's "-lpthread -lm", so it repeats them
-  make -C "$tree/src" -j"$JOBS" CC="$WASI_SDK/bin/wasm32-wasip1-clang -I$HELPER" native=no EXE="$out" \
+  make -C "$tree/src" -j"$JOBS" CC="$CC_WASI -I$HELPER" native=no EXE="$out" \
     LDFLAGS="-lpthread -lm $HELPER_O -Wl,-z,stack-size=4194304 $WRAP"
 fi
