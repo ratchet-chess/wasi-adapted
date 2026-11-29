@@ -1,0 +1,103 @@
+--- a/src/probe.cpp
++++ b/src/probe.cpp
+@@ -6,6 +6,9 @@
+ 
+ #ifdef WIN32
+ #include <windows.h>
++#elif defined(__wasi__)
++// UCI over WASI: a module loads no library, so it has no bitbases
++#include <string.h>
+ #else
+ #include <string.h>
+ #include <dlfcn.h>
+@@ -48,6 +51,11 @@
+ // functions
+ 
+ int LoadEgbbLibrary(char* main_path,uint32 egbb_cache_size) {
++#ifdef __wasi__
++	// UCI over WASI: no bitbase library loads, as natively where its file is missing
++	(void)main_path; (void)egbb_cache_size;
++	return false;
++#else
+ 	static HMODULE hmod;
+ 	PLOAD_EGBB load_egbb;
+ 	char path[256];
+@@ -65,6 +73,7 @@
+ 		//printf("EgbbProbe not Loaded!\n");
+ 		return false;
+ 	}
++#endif
+ }
+ 
+ /*
+--- a/src/protocol.cpp
++++ b/src/protocol.cpp
+@@ -24,6 +24,9 @@
+ #include "search.h"
+ #include "trans.h"
+ #include "util.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ #include "sort.h"
+ #include "probe.h"
+ 
+@@ -127,7 +130,23 @@
+ 
+ void event() {
+ 
++#ifdef __wasi__
++   // UCI over WASI: the helper reads the input that waits and answers isready; a stop or a ponderhit acts as its
++   // line does natively, and a quit exits as natively. The search is unbounded while it is infinite or pondering, or
++   // when the go set neither a depth nor a time, as only a stop then ends it.
++   int heard = uci_poll(SearchInput->infinite || (!SearchInput->depth_is_limited && !SearchInput->time_is_limited));
++   if (heard & UCI_QUIT) exit(EXIT_SUCCESS);
++   if (heard & UCI_PONDERHIT) {
++      SearchInput->infinite = false;
++      Infinite = false;
++   }
++   if (heard & UCI_STOP) {
++      SearchInfo->stop = true;
++      Infinite = false;
++   }
++#else
+    while (!SearchInfo->stop && input_available()) loop_step();
++#endif
+ }
+ 
+ // loop_step()
+@@ -154,7 +173,12 @@
+ 
+       // dummy
+ 
++#ifdef __wasi__
++   // UCI over WASI: a bare go is a go with no limit, as "go " is natively, so it gets a bestmove
++   } else if (string_start_with(string,"go ") || string_equal(string,"go")) {
++#else
+    } else if (string_start_with(string,"go ")) {
++#endif
+ 
+       if (!Searching && !Delay) {
+          init();
+@@ -631,9 +655,21 @@
+    ASSERT(string!=NULL);
+    ASSERT(size>=65536);
+ 
++#ifdef __wasi__
++   // UCI over WASI: the helper owns stdin. At the end of input, an infinite or ponder search that finished and
++   // waits for its stop prints its bestmove first, as a stop would have it.
++   const char * line = uci_getline();
++   if (line == NULL) {
++      if (Delay) send_best_move();
++      exit(EXIT_SUCCESS);
++   }
++   strncpy(string,line,size-1);
++   string[size-1] = '\0';
++#else
+    if (!my_file_read_line(stdin,string,size)) { // EOF
+       exit(EXIT_SUCCESS);
+    }
++#endif
+ }
+ 
+ // send()

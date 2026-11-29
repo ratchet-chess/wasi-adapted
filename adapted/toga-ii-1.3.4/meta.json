@@ -1,0 +1,117 @@
+{
+  "name": "Toga II",
+  "version": "1.3.4",
+  "historical": true,
+  "eval": "hce",
+  "date": "2007-08",
+  "year": 2007,
+  "originalAuthors": [
+    "Thomas Gaksch",
+    "Fabien Letouzey"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "Built from Debian's import of the release (the tag upstream/1.3.4 of salsa.debian.org/games-team/toga2), because the author kept no public repo. Its files are byte for byte the release's in toga134.rar, except src/probe.cpp, which Debian made portable to Linux, and the release's Windows binaries, which Debian left out. Its readme.txt puts it under the GNU General Public License, version 2 or any later version.",
+  "cpwPage": "Toga",
+  "blurb": "Toga II 1.3.4 is the August 2007 release of Thomas Gaksch's Toga II, the GPL derivative of Fabien Letouzey's Fruit 2.1, published by Shaun Brewer with Gaksch's permission when his development ended; it was the newest Toga II when Cluster Toga, a cluster build of Toga, took third place at IPCCC 2007. To Fruit's 16x16 board, PVS and tapered evaluation it adds an aspiration window at the root, history leaf pruning and futility pruning in the last plies, delta pruning and lazy evaluation, knight outposts and a reworked king safety, MultiPV, and a probe of Scorpio's endgame bitbases. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [
+    {
+      "where": "IPCCC 2007, Paderborn (Cluster Toga, an MPI cluster build of Toga)",
+      "result": "3rd (5/7)",
+      "date": "2007-12",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its select poll every 10,000 nodes and its line reads go through the helper. The search's stop is a longjmp, which the module builds on WebAssembly exception handling. A bare go, which Toga ignores, is read as a go with no limit; an infinite or ponder search that finished prints its bestmove at the end of input. A module loads no library, so it has no endgame bitbases, as the native build has none where the library is missing. No opening book file; Hash keeps its 1024 MB maximum.",
+  "features": [
+    {
+      "key": "Vector_Attacks",
+      "label": "16x16 Board & Vector Attacks",
+      "group": "Board",
+      "implementation": "Fruit 2.1's 16x16 mailbox with piece lists and attack tests from a delta table."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "PVS with PV, cut and all nodes, and MultiPV up to 10 lines."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Window",
+      "group": "Search",
+      "implementation": "A window of 40 around the last score at the root, re-searched open on a fail low or high of the first move."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move & Verification",
+      "group": "Search",
+      "implementation": "Null move with R = 3 at every non-PV node that allows it, verified above depth 5 by a search 5 plies shallower, in every phase."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "History Reductions",
+      "group": "Search",
+      "implementation": "Fruit's history pruning at a 70% threshold: a late quiet move with a low history success rate is searched one ply shallower, and again at full depth if it beats alpha."
+    },
+    {
+      "key": "History_Leaf_Pruning",
+      "label": "History Leaf Pruning",
+      "group": "Search",
+      "implementation": "At non-PV nodes up to half the iteration's depth, a late quiet move with a very low history success rate is skipped."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves skipped at non-PV nodes in the last three plies, with margins of 100, 200 and 300."
+    },
+    {
+      "key": "Delta_Pruning",
+      "label": "Delta Pruning",
+      "group": "Search",
+      "implementation": "Captures that cannot lift the quiescence score to alpha are skipped."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A shallower search at PV nodes with no table move."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "The table move, good captures by MVV/LVA and SEE, two killers, quiet moves by history, then bad captures."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Fruit's four-entry clusters holding separate lower and upper bounds, each with its own depth."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Opening and endgame scores blended by a phase from the material, as in Fruit 2.1."
+    },
+    {
+      "key": "Lazy_Evaluation",
+      "label": "Lazy Eval",
+      "group": "Evaluation",
+      "implementation": "The full evaluation is skipped where the quick score lies 200 beyond the window."
+    },
+    {
+      "key": "Outposts",
+      "label": "Knight Outposts",
+      "group": "Evaluation",
+      "implementation": "A knight outpost bonus from a table, counted once for each pawn that supports the knight."
+    },
+    {
+      "key": "Endgame_Bitbases",
+      "label": "Scorpio Bitbases (native)",
+      "group": "Tables",
+      "implementation": "Probes Scorpio's endgame bitbases up to five men through their library; the module has none."
+    }
+  ]
+}

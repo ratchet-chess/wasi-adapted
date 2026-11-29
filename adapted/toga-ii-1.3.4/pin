@@ -1,0 +1,14 @@
+# Toga II 1.3.4, by Thomas Gaksch, on Fruit 2.1 by Fabien Letouzey. Its readme.txt puts it under the GNU General
+# Public License, version 2 or any later version, and copying.txt is that license's text.
+# The author kept no public repo. This is Debian's import of the release, the tag upstream/1.3.4 of its toga2
+# package: each file is byte for byte the release's file of the same name in toga134.rar, but src/probe.cpp, where
+# Debian put windows.h under WIN32 and loads the bitbase library through dlfcn.h, and the release's Windows
+# binaries, which Debian left out. The bitbase probe in probe.cpp runs in neither build: the module loads no
+# library, and the native build finds none at its default path, c:/egbb/egbbso.so, so the search never probes.
+url=https://salsa.debian.org/games-team/toga2.git
+commit=43968abf62bdbd5ad8d0abd72e22333d7fb95b70
+license=GPL-2.0-or-later
+module=toga.wasm
+# It has no bench, so the builds are compared over a position file.
+compare=positions
+go="depth 10"
