@@ -6,3 +6,6 @@ module=stash.wasm
 # the native bench waits a fixed 1 ms for its search thread to start, so its count depends on scheduling
 compare=positions
 go="depth 11 movetime 1000000"
+# Its native engine_thread waits unconditionally on pthread_cond_wait, losing a go wakeup sent before it starts on a busy runner.
+# The gate checks g_engine_send before waiting; the module has no thread.
+gate=cond-wait.patch

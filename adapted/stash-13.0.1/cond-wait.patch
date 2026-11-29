@@ -1,0 +1,6 @@
+--- a/src/sources/engine/engine_thread.c
++++ b/src/sources/engine/engine_thread.c
+@@ -23,1 +23,2 @@
+-		pthread_cond_wait(&g_engine_condvar, &g_engine_mutex);
++		// The comparison's gate: wait only when no command is pending, so a native go sent before engine_thread waits cannot lose its wakeup.
++		while (g_engine_send != DO_THINK && g_engine_send != DO_ABORT) pthread_cond_wait(&g_engine_condvar, &g_engine_mutex);
