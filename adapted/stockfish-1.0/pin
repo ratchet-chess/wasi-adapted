@@ -1,0 +1,16 @@
+# Stockfish 1.0, by Tord Romstad and Marco Costalba. Its files name the GNU General Public License, version 3 or any
+# later version.
+url=https://github.com/official-stockfish/Stockfish
+commit=1a158c0cf056930de3c08389ab2db0f75a3f6723
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+# Its bench gives each position a time limit.
+compare=positions
+go="depth 12"
+# Natively, Threads defaults to the machine's cores, and a search on several threads visits other nodes from run to
+# run. The gate makes the default one thread; the module has one.
+gate=one-thread.patch
+# The native build is built with -fno-aggressive-loop-optimizations: its init_safety reads one entry past SafetyTable,
+# a read whose value it never uses, and GCC takes the read as impossible and miscompiles the loop into a crash at
+# every go. The flag keeps the loop as written, and changes no search.

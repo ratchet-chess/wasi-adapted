@@ -1,0 +1,171 @@
+--- a/evaluate.cpp
++++ b/evaluate.cpp
+@@ -1189,7 +1189,14 @@
+ 
+     for (int i = 0; i < 100; i++)
+     {
++#ifdef __wasi__
++        // UCI over WASI: at i = 99 the test read SafetyTable[100], past its end, and clang takes such a read as
++        // impossible and miscompiles the loop into a crash. That step's inner loop runs no iteration, so the
++        // table is the same.
++        if (i < 99 && SafetyTable[i+1] - SafetyTable[i] > maxSlope)
++#else
+         if (SafetyTable[i+1] - SafetyTable[i] > maxSlope)
++#endif
+             for (int j = i + 1; j < 100; j++)
+                 SafetyTable[j] = SafetyTable[j-1] + Value(maxSlope);
+ 
+--- a/misc.cpp
++++ b/misc.cpp
+@@ -113,7 +113,12 @@
+ 
+ #if !defined(_MSC_VER)
+ 
+-#  if defined(_SC_NPROCESSORS_ONLN)
++#  if defined(__wasi__)
++// UCI over WASI: a module has one thread, so the Threads default is 1
++int cpu_count() {
++  return 1;
++}
++#  elif defined(_SC_NPROCESSORS_ONLN)
+ int cpu_count() {
+   return Min(sysconf(_SC_NPROCESSORS_ONLN), 8);
+ }
+--- a/search.cpp
++++ b/search.cpp
+@@ -37,6 +37,9 @@
+ #include "thread.h"
+ #include "tt.h"
+ #include "ucioption.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ 
+ ////
+@@ -549,6 +552,10 @@
+   }
+ 
+   // Launch the helper threads
++#ifdef __wasi__
++  // UCI over WASI: a module starts no thread, and Threads is 1, so the search never splits
++  return;
++#endif
+   for(i = 1; i < THREAD_MAX; i++)
+   {
+ #if !defined(_MSC_VER)
+@@ -2038,9 +2045,9 @@
+     if (mateThreat)
+         result += MateThreatExtension[pvNode];
+ 
+-    if (   pos.midgame_value_of_piece_on(move_to(m)) >= RookValueMidgame
+-        && (  pos.non_pawn_material(WHITE) + pos.non_pawn_material(BLACK)
+-            - pos.midgame_value_of_piece_on(move_to(m)) == Value(0))
++    if (   pos.midgame_value_of_piece_on(move_to(m)) >= RookValueMidgame
++        && (  pos.non_pawn_material(WHITE) + pos.non_pawn_material(BLACK)
++            - pos.midgame_value_of_piece_on(move_to(m)) == Value(0))
+         && !move_promotion(m))
+         result += PawnEndgameExtension[pvNode];
+     
+@@ -2198,6 +2205,27 @@
+     int t = current_search_time();
+ 
+     //  Poll for input
++#ifdef __wasi__
++    // UCI over WASI: the helper reads the input that waits and answers isready. A stop or a quit ends the search
++    // and a ponderhit ends the pondering, as the native lines do. Only a stop ends a ponder or go infinite search;
++    // a depth, node or movetime limit sets InfiniteSearch too, and leaves the search bounded.
++    {
++        int heard = uci_poll(PonderSearch || (InfiniteSearch && !MaxDepth && !MaxNodes && !ExactMaxTime));
++        if (heard & UCI_QUIT)
++        {
++            AbortSearch = true;
++            PonderSearch = false;
++            Quit = true;
++        }
++        else if (heard & UCI_STOP)
++        {
++            AbortSearch = true;
++            PonderSearch = false;
++        }
++        if (heard & UCI_PONDERHIT)
++            ponderhit();
++    }
++#else
+     if (Bioskey())
+     {
+         // We are line oriented, don't read single chars
+@@ -2219,6 +2247,7 @@
+         else if(command == "ponderhit")
+             ponderhit();
+     }
++#endif
+     // Print search information
+     if (t < 1000)
+         lastInfoTime = 0;
+@@ -2307,6 +2336,21 @@
+   // after which the bestmove and pondermove will be printed (in id_loop()).
+ 
+   void wait_for_stop_or_ponderhit() {
++#ifdef __wasi__
++    // UCI over WASI: the helper waits for the input; a quit, or the end of input, quits as the native line does
++    while(true) {
++      int heard = uci_wait();
++      if(heard & UCI_QUIT) {
++        OpeningBook.close();
++        stop_threads();
++        quit_eval();
++        exit(0);
++      }
++      if(heard & (UCI_STOP | UCI_PONDERHIT))
++        break;
++    }
++    return;
++#endif
+     std::string command;
+ 
+     while(true) {
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -36,6 +36,9 @@
+ #include "search.h"
+ #include "uci.h"
+ #include "ucioption.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ 
+ ////
+@@ -97,8 +100,14 @@
+ 
+     std::string command;
+ 
++#ifdef __wasi__
++    // UCI over WASI: the helper owns stdin; the end of input is a quit, as natively
++    const char *line = uci_getline();
++    command = line ? line : "quit";
++#else
+     if (!std::getline(std::cin, command))
+         command = "quit";
++#endif
+ 
+     handle_command(command);
+   }
+--- a/ucioption.cpp
++++ b/ucioption.cpp
+@@ -133,8 +133,14 @@
+     o.push_back(Option("Randomness", 0, 0, 10));
+     o.push_back(Option("Minimum Split Depth", 4, 4, 7));
+     o.push_back(Option("Maximum Number of Threads per Split Point", 5, 4, 8));
++#ifdef __wasi__
++    // UCI over WASI: a module has one thread, and a 32-bit address space
++    o.push_back(Option("Threads", 1, 1, 1));
++    o.push_back(Option("Hash", 32, 4, 1024));
++#else
+     o.push_back(Option("Threads", 1, 1, 8));
+     o.push_back(Option("Hash", 32, 4, 4096));
++#endif
+     o.push_back(Option("Clear Hash", false, BUTTON));
+     o.push_back(Option("Ponder", true));
+     o.push_back(Option("OwnBook", true));

@@ -1,0 +1,15 @@
+--- a/ucioption.cpp
++++ b/ucioption.cpp
+@@ -221,8 +221,10 @@
+ 
+   assert(it != options.end());
+ 
+-  it->defaultValue = stringify(Min(cpu_count(), 7));
+-  it->currentValue = stringify(Min(cpu_count(), 7));
++  // The comparison's gate: one search thread whatever the machine's cores, so the native search's nodes do not
++  // depend on how its threads split the tree
++  it->defaultValue = stringify(1);
++  it->currentValue = stringify(1);
+ 
+   // Increase the minimum split depth when the number of CPUs is big.
+   // It would probably be better to let this depend on the number of threads

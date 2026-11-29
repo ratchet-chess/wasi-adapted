@@ -1,0 +1,104 @@
+{
+  "name": "Stockfish",
+  "version": "1.0",
+  "historical": true,
+  "eval": "hce",
+  "date": "2008-11-02",
+  "year": 2008,
+  "originalAuthors": [
+    "Tord Romstad",
+    "Marco Costalba"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "sf_1.0",
+  "cpwPage": "Stockfish",
+  "blurb": "Stockfish 1.0 is the first release of Stockfish, announced by Marco Costalba on 2 November 2008: his GPL-licensed fork of Tord Romstad's Glaurung 2.1, the start of the line that became the strongest open-source chess engine. It keeps Glaurung's magic bitboards, its PVS with null move and verification, razoring, futility and move-count pruning, late-move reductions, internal iterative deepening at PV nodes and half-ply extensions, its mate-killer, killer and history ordering with SEE, and its hand-crafted evaluation of mobility, king safety, pawn storms and passed pawns, with pawn and material hash tables and a KPK bitbase. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its select and getline poll and its wait for a ponder search's stop read through the helper; no helper threads are started and Threads is fixed to 1. Natively, Threads defaults to the machine's cores, so both builds are compared over a position file with one thread. The module is built with the native x86-64 configuration of its bitboards, whose queen mobility count differs from the 32-bit one's. A loop in its king-safety setup read one entry past its table; the native build turns off GCC's loop optimizations, and the module skips that one read, which leaves the table the same. No opening book file; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, on 64-bit multiplies."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening and MultiPV."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A null move reduced by four plies, with a verification search from depth 6."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides the last plies where the approximate eval is far below beta."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility & Move-Count Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves pruned by margin and by move count in the last plies, and futility in the quiescence search."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reductions after 14 full-depth moves at PV nodes and 3 elsewhere."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A shallower search for a move to try first at PV nodes with no table move."
+    },
+    {
+      "key": "Extensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Half-ply extensions for checks, single replies, pawn pushes to the seventh, passed pawns and pawn endgames, set apart for PV and other nodes."
+    },
+    {
+      "key": "Mate_Killers",
+      "label": "Mate Killer, Killers & History",
+      "group": "Ordering",
+      "implementation": "The table move, a mate killer, good captures by SEE, two killers and a history table."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Clusters of four entries, replaced by generation and depth."
+    },
+    {
+      "key": "Material_Hash_Table",
+      "label": "Pawn & Material Hash",
+      "group": "Tables",
+      "implementation": "Pawn structure and material balance hashed, with endgame functions picked by material."
+    },
+    {
+      "key": "Endgame_Bitbases",
+      "label": "KPK Bitbase",
+      "group": "Evaluation",
+      "implementation": "A king-and-pawn-versus-king bitbase computed at startup."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety & Pawn Storms",
+      "group": "Evaluation",
+      "implementation": "King attacks scaled through a quadratic safety table, pawn storms against opposite-wing kings, mobility and passed pawns."
+    },
+    {
+      "key": "Young_Brothers_Wait_Concept",
+      "label": "Parallel Search (native)",
+      "group": "Search",
+      "implementation": "Split points for up to 8 threads natively; the module searches on one."
+    }
+  ]
+}
