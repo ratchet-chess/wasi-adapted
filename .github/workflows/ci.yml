@@ -33,12 +33,6 @@ jobs:
       - name: Adapted engine metadata
         run: bun tools/meta.ts --all --check
 
-      - name: wasi-sdk
-        run: tools/toolchains.sh fetch wasi-sdk && tools/toolchains.sh unpack wasi-sdk
-
-      - name: The helper, with the smallest module on it, through the checker
-        run: tools/adapted.sh echo
-
   # A request to add an adapted engine: each folder of adapted/ that the change touches is built twice, as the
   # native engine and as the module, from the pinned commit. The two are compared, and the checker runs.
   adapted:

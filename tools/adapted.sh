@@ -3,8 +3,6 @@
 #
 #   tools/adapted.sh fetch <folder>   gets the engine's source at its pin; the one step that needs network
 #   tools/adapted.sh check <folder>   builds the native engine and the module, compares them, and runs the checker
-#   tools/adapted.sh echo             builds helper/echo.c, the smallest module on the helper, with and without
-#                                     threads, and runs the checker
 #
 # The pin file is shell text. It sets:
 #   url, commit      the engine's public git repo and the commit to build
@@ -28,7 +26,7 @@
 # A build sees WASI_SDK; CC_WASI and CXX_WASI, its compilers for the module; HELPER, the helper's folder;
 # HELPER_O, the C helper's object; WRAP, the link flag that makes a missed thread start fail; RUST_NIGHTLY, the
 # folder of the dated nightly Rust, and ZIG_0_17, the folder of the second Zig, which a build puts on PATH where it
-# needs one; and JOBS. A module with threads (docs/uci-over-wasi.md § Threads) uses CC_WASI_THREADS,
+# needs one; and JOBS. A module with threads (uci-over-wasi's docs/uci-over-wasi.md § Threads) uses CC_WASI_THREADS,
 # CXX_WASI_THREADS, HELPER_O_THREADS and THREADS_LINK, its link flags but the memory's maximum, and no WRAP.
 # The toolchains come from tools/toolchains.sh unless WASI_SDK is already set. State is in tmp/adapted/.
 # The compilers record the checkout's path as /uci-over-wasi: CC_WASI and CXX_WASI through -ffile-prefix-map, rustc
@@ -55,20 +53,8 @@ helper_o() {
   export HELPER_O=$1/uci_wasi.o HELPER_O_THREADS=$1/uci_wasi-threads.o
 }
 
-if [ "$cmd" = echo ]; then
-  work=$here/tmp/adapted/echo
-  helper_o "$work"
-  $CC_WASI -O2 -Wall -Wextra -I"$HELPER" "$HELPER/echo.c" "$HELPER_O" $WRAP -o "$work/echo.wasm"
-  bun "$here/tools/wasi-check.ts" "$work/echo.wasm"
-  # the first form of threads: checked where no thread starts, then on two threads
-  $CC_WASI_THREADS -O2 -Wall -Wextra -I"$HELPER" "$HELPER/echo.c" "$HELPER_O_THREADS" $THREADS_LINK \
-    -Wl,--max-memory=67108864 -o "$work/echo-threads.wasm"
-  bun "$here/tools/wasi-check.ts" "$work/echo-threads.wasm"
-  exec bun "$here/tools/wasi-check.ts" "$work/echo-threads.wasm" --threads 2
-fi
-
 folder=${2:-}
-[ -f "$folder/pin" ] || { sed -n '2,6p' "$0" >&2; exit 2; }
+[ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
 dir=. bench_args=bench compare='' nodes='' go='' module='' gate=''
@@ -134,5 +120,5 @@ case "$cmd" in
       *) echo "$folder/pin: compare is bench or positions" >&2; exit 2 ;;
     esac
     ;;
-  *) sed -n '2,6p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,5p' "$0" >&2; exit 2 ;;
 esac
