@@ -1,0 +1,13 @@
+--- a/src/iterate.c
++++ b/src/iterate.c
+@@ -215,7 +215,9 @@
+     // This is not right in UCI mode. The engine should ignore everything except
+     // stop and isready. Ignore for now. 
+ 
+-    if(searchparams->infinite){
++    /* The comparison's gate: a depth limit acts only in an infinite search, which then waits for input before its
++       bestmove. Both compared builds print it at once, after the same search. */
++    if(searchparams->infinite && 0){
+ 	while(true){
+ 	    char *input_cmd;
+ 	    InputWait();

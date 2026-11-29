@@ -1,0 +1,20 @@
+# GNU Chess 5.07.170.5b, Michel Van den Bergh's branch of GNU Chess 5, by Stuart Cracraft, Chua Kong Sian, Lukas
+# Geyer, Simon Waters and Michel Van den Bergh: the version that placed 2nd in TCEC Season 2's Division F. No git repo
+# holds the branch; this is his release archive, as the Wayback Machine kept it from his release page. His TCEC build,
+# gnuchess-5.07.170.5b_TCEC.tar.gz on the same page, differs from it only in its handling of Gaviota tablebases, which
+# a module has none of. Its GNU files name the GNU General Public License, version 2 or any later version, and COPYING
+# is version 2; his new files carry no header of their own.
+url=https://web.archive.org/web/20110615065218id_/http://alpha.uhasselt.be/Research/Algebra/Toga/gnuchess-release/gnuchess-5.07.170.5b.tar.gz
+sha256=1513d0ae5cefc9f2dab58c43155ead9d4fce27a4a7f2b14c062e767d1477b667
+dir=gnuchess-5.07.170.5b
+license=GPL-2.0-or-later
+module=gnuchess.wasm
+# It speaks UCI as well as XBoard, and has no bench. Its depth limit acts only in an infinite search, which then waits
+# for input before its bestmove; so both builds search each position to a depth with go infinite, and the gate drops
+# that wait in both. The module keeps it. A plain go depth N takes its time from wtime=0, so it stops at once, and the
+# module plays that as released.
+compare=positions
+go="infinite depth 11"
+gate=no-wait.patch
+# LICENSE is the archive's COPYING, verbatim: tools/package.ts looks for a license file at the top of the tree only,
+# and would otherwise ship version 3's text.

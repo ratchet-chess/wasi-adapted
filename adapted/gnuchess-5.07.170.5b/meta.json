@@ -1,0 +1,120 @@
+{
+  "name": "GNU Chess",
+  "version": "5.07.170.5b",
+  "historical": true,
+  "eval": "hce",
+  "date": "2011-01-31",
+  "year": 2011,
+  "originalAuthors": [
+    "Stuart Cracraft",
+    "Chua Kong Sian",
+    "Lukas Geyer",
+    "Simon Waters",
+    "Michel Van den Bergh"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Michel Van den Bergh's release archive of his GNU Chess 5 branch, gnuchess-5.07.170.5b.tar.gz, as the Wayback Machine kept it from his release page at alpha.uhasselt.be, because no git repo holds that branch. Its GNU files name the GNU General Public License, version 2 or any later version, and its COPYING is version 2; his new files carry no header of their own.",
+  "cpwPage": "GNU_Chess",
+  "blurb": "GNU Chess 5.07.170.5b is Michel Van den Bergh's January 2011 release of his branch of GNU Chess 5, the Free Software Foundation's GPL-licensed C engine that Stuart Cracraft and Chua Kong Sian built from Cobalt and Gazebo. He rebuilt it on magic bitboards with a UCI interface beside its XBoard one, and added Stockfish-style singular extensions and internal iterative deepening to its PVS, aspiration windows, null move with verification, razoring, futility pruning and late-move reductions. It placed 2nd in TCEC Season 2's Division F. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [
+    {
+      "where": "TCEC Season 2, Division F",
+      "result": "2nd (5½/10)",
+      "date": "2011-02",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Plain wasm32-wasip1 build on the C poll helper, in its own UCI mode: the search already runs on the main thread, and the line its input thread read is read through the helper, at the search's own look at its input and where it waits for a command. setjmp and longjmp, its abort of a search, use WebAssembly exception handling. Its depth limit acts only in an infinite search, which then waits for input before its bestmove, so both builds are compared over a position file with go infinite depth, with a gate that drops that wait in both; the module keeps it. No Gaviota tablebases and no opening book file; Hash capped at 1024 MB. Its TCEC build, gnuchess-5.07.170.5b_TCEC.tar.gz, differs from this release only in its handling of Gaviota tablebases.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Magic bitboards for sliding attacks, on 64-bit multiplies."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A root window of 25 around the last score, moved to the failing score and re-searched after a fail."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "A null move with a verification search."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides the last three plies at non-PV nodes where the eval is below beta by a margin."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Futility pruning of quiet moves near the leaves, and delta pruning in the quiescence search."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reductions of late quiet moves, in an aggressive form."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A shallower search for a move to try first, from depth 7, after Stockfish's."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "The table move is extended when the others fail low by a margin, from depth 7, after Stockfish's."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "History scores order the quiet moves."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "A static exchange evaluator orders the captures."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A transposition table sized in megabytes, with age-based replacement."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash",
+      "group": "Tables",
+      "implementation": "Passed and weak pawns hashed by the pawn key."
+    },
+    {
+      "key": "Lazy_Evaluation",
+      "label": "Lazy Evaluation",
+      "group": "Evaluation",
+      "implementation": "Two lazy-evaluation margins cut the evaluation short far outside the window."
+    },
+    {
+      "key": "Endgame_Bitbases",
+      "label": "KPK Bitbase",
+      "group": "Evaluation",
+      "implementation": "A king-and-pawn-versus-king bitbase compiled into the engine."
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+--- a/src/book.c
++++ b/src/book.c
+@@ -41,6 +41,10 @@
+ #include "pgn.h"
+ #include "genmove.h"
+ #include "polyglot.h"
++#ifdef __wasi__
++/* UCI over WASI: Log's prototype; a module traps a call made with another signature, as the one C infers here */
++#include "log.h"
++#endif
+ #include "option.h"
+ #include "square.h"
+ 
+--- a/src/cmd.c
++++ b/src/cmd.c
+@@ -189,7 +189,12 @@
+ 
+ #define TOKENS 3
+ 
++#ifdef __wasi__
++/* UCI over WASI: util.c defines it too, and a wasm object has no common symbols to merge the two */
++extern char *token[TOKENS];
++#else
+ char *token[TOKENS];
++#endif
+ 
+ void cmd_accepted(void){
+     // ignore for now
+--- a/src/input.c
++++ b/src/input.c
+@@ -50,6 +50,9 @@
+ #include "log.h"
+ #include "input.h"
+ #include "protocol.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ /*
+  * Status variable used by the input thread to signal
+@@ -173,6 +176,41 @@
+ }
+ 
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: a module has one thread, so the line the input thread would have read is read here, through the
++ * helper, which owns stdin; the end of input is a quit, as natively.
++ */
++void InputWait(void){
++    const char *line;
++    if (input_status != INPUT_NONE) return;
++    line = uci_getline();
++    snprintf(inputstr, sizeof(inputstr), "%s", line ? line : "quit");
++    input_status = INPUT_AVAILABLE;
++    split_input(inputstr);
++    if(tokeneq(token[0],"quit")){
++	SET(Protocol->state_flags,QUIT);
++    }
++}
++
++/*
++ * UCI over WASI: the search's look at its input. The helper answers isready, queues other lines for InputWait, and
++ * reports a stop and a ponderhit, which become the line the search looks for. A stop also comes at the end of input
++ * in an unbounded search.
++ */
++void InputPoll(int unbounded){
++    int heard;
++    if (input_status != INPUT_NONE) return;
++    heard = uci_poll(unbounded);
++    if (heard & UCI_STOP) {
++	snprintf(inputstr, sizeof(inputstr), "%s", "stop");
++	input_status = INPUT_AVAILABLE;
++    } else if (heard & UCI_PONDERHIT) {
++	snprintf(inputstr, sizeof(inputstr), "%s", "ponderhit");
++	input_status = INPUT_AVAILABLE;
++    }
++}
++#else
+ void InputWait(void){
+   while (input_status == INPUT_NONE) {
+     pthread_mutex_lock(&input_mutex);
+@@ -181,13 +219,18 @@
+     pthread_mutex_unlock(&input_mutex);
+   }
+ }
++#endif
+ 
+ void InputInit(void){
++#ifndef __wasi__ /* UCI over WASI: no input thread; InputWait reads the line */
+   pthread_create(&input_thread, NULL, input_func, NULL);
++#endif
+ }
+ 
+ void InputCleanup(void){
++#ifndef __wasi__
+   pthread_join(input_thread, NULL);
++#endif
+ }
+ 
+ 
+--- a/src/input.h
++++ b/src/input.h
+@@ -10,6 +10,9 @@
+ char * InputLook(void);
+ void InputWakeup(void);
+ void InputWait(void);
++#ifdef __wasi__
++void InputPoll(int unbounded); /* UCI over WASI: the search hears its input through the helper */
++#endif
+ 
+ 
+ 
+--- a/src/option.c
++++ b/src/option.c
+@@ -44,7 +44,12 @@
+   { "PlayerLogFile",          "file","0","0",     "players.dat", NULL,0,NNB,MODE_ALL}, 
+ 
+ 
++#ifdef __wasi__
++    // UCI over WASI: a module has a 32-bit address space
++    { "Hash",              "spin","3","1024",     xstr(DEFAULT_HASH_SIZE), NULL,0,NNB,MODE_UCI}, 
++#else
+     { "Hash",              "spin","3","1536",     xstr(DEFAULT_HASH_SIZE), NULL,0,NNB,MODE_UCI}, 
++#endif
+ 
+   //  { "Resign",           "check","0","0",   "0"     , NULL,0,NNB,true}, 
+ 
+--- a/src/pgn.c
++++ b/src/pgn.c
+@@ -40,8 +40,14 @@
+ 
+ pgn_iter_t PGNIter[1];
+ 
++#ifdef __wasi__
++/* UCI over WASI: as lexpgn.c defines them; a module traps a call made with another signature */
++int yylex_init(void**);
++int yylex_destroy(void*);
++#else
+ void yylex_init(void**);
+ void yylex_destroy(void*);
++#endif
+ void yyset_in(FILE*,void*);
+ void yyset_extra(void*,void*);
+ int yylex(void*);
+--- a/src/polyglot.c
++++ b/src/polyglot.c
+@@ -4,6 +4,10 @@
+ #include "piece.h"
+ #include "square.h"
+ #include "move.h"
++#ifdef __wasi__
++/* UCI over WASI: Log's prototype; a module traps a call made with another signature, as the one C infers here */
++#include "log.h"
++#endif
+ 
+ static pgentry_t entry_none={0,0,0,0};
+ 
+--- a/src/search.c
++++ b/src/search.c
+@@ -615,6 +615,10 @@
+ 	}
+ 	
+        
++#ifdef __wasi__
++	/* UCI over WASI: no input thread fills the line, so the search asks the helper */
++	InputPoll(searchparams->infinite);
++#endif
+ 	if(InputLook()){
+ 	    SearchParseInput(board,searchparams,searchdata,searchstats);
+ 	}
+@@ -1392,6 +1396,10 @@
+ 	    }
+ 	}
+ 
++#ifdef __wasi__
++	/* UCI over WASI: no input thread fills the line, so the search asks the helper */
++	InputPoll(searchparams->infinite);
++#endif
+ 	if(InputLook()){
+ 	    SearchParseInput(board,searchparams,searchdata,searchstats);
+ 	}
