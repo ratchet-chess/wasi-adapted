@@ -66,7 +66,17 @@ jobs:
 
       - name: Toolchains
         if: steps.changed.outputs.folders != ''
-        run: tools/toolchains.sh fetch && tools/toolchains.sh unpack
+        env:
+          FOLDERS: ${{ steps.changed.outputs.folders }}
+        run: |
+          # $FOLDERS is newline-separated; disable globbing while splitting into folder arguments
+          set -f
+          need=$(sh tools/needed-toolchains.sh $FOLDERS)
+          set +f
+          echo "toolchains: $need"
+          # $need is split into toolchain names on purpose
+          tools/toolchains.sh fetch $need
+          tools/toolchains.sh unpack $need
 
       - name: Fetch, build, compare and check
         if: steps.changed.outputs.folders != ''

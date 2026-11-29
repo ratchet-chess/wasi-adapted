@@ -76,22 +76,7 @@ jobs:
             echo "adapted/$ENGINE is missing pin or meta.json" >&2
             exit 1
           fi
-          need="wasi-sdk"
-          if grep -qE '(^|[[:space:]])cargo[[:space:]]' "adapted/$ENGINE/build.sh" || { [ -f "adapted/$ENGINE/fetch.sh" ] && grep -qE '(^|[[:space:]])cargo[[:space:]]' "adapted/$ENGINE/fetch.sh"; }; then
-            need="$need rust"
-          fi
-          if grep -q 'RUST_NIGHTLY' "adapted/$ENGINE/build.sh"; then
-            need="$need rust-nightly"
-          fi
-          if grep -qE '(^|[[:space:]])go[[:space:]]+build' "adapted/$ENGINE/build.sh"; then
-            need="$need go"
-          fi
-          if grep -qE '(^|[[:space:]])zig[[:space:]]+build' "adapted/$ENGINE/build.sh"; then
-            need="$need zig"
-          fi
-          if grep -q 'ZIG_0_17' "adapted/$ENGINE/build.sh"; then
-            need="$need zig-0.17"
-          fi
+          need=$(sh tools/needed-toolchains.sh "adapted/$ENGINE")
           echo "toolchains=$need" >> "$GITHUB_OUTPUT"
           echo "release $TAG of $ENGINE (toolchains: $need)"
 
@@ -123,7 +108,13 @@ jobs:
 
       - name: Prepare release notes
         run: |
+          commit='' sha256=''
           . "adapted/$ENGINE/pin"
+          if [ -n "$commit" ]; then
+            upstream_ref="commit \`$commit\`"
+          else
+            upstream_ref="sha256 \`$sha256\`"
+          fi
           {
             echo "Adapted WASI preview-1 build of \`$ENGINE\`."
             echo ""
@@ -131,7 +122,7 @@ jobs:
               echo "A revision: a later build of the folder, whose module differs from the earlier releases'."
               echo ""
             fi
-            echo "- **Upstream:** $url (commit \`$commit\`)"
+            echo "- **Upstream:** $url ($upstream_ref)"
             echo "- **License:** $license (see \`$ENGINE-LICENSE.txt\`)"
             echo "- **Adaptation:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$TAG/adapted/$ENGINE"
             if [ -f "dist/$ENGINE/$ENGINE-source.tar.gz" ]; then
