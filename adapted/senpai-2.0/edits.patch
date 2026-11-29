@@ -1,0 +1,148 @@
+diff --git a/main.cpp b/main.cpp
+index e791885..86e736a 100644
+--- a/main.cpp
++++ b/main.cpp
+@@ -93,9 +93,16 @@ static void uci_loop() {
+          std::cout << "id name " << Engine_Name + " " + Engine_Version << std::endl;
+          std::cout << "id author " << "Fabien Letouzey" << std::endl;
+ 
++#ifdef __wasi__
++         // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++         std::cout << "option name " << "Hash" << " type spin default " << var::get("Hash") << " min 1 max 1024" << std::endl;
++         std::cout << "option name " << "Ponder" << " type check default " << var::get("Ponder") << std::endl;
++         std::cout << "option name " << "Threads" << " type spin default " << var::get("Threads") << " min 1 max 1" << std::endl;
++#else
+          std::cout << "option name " << "Hash" << " type spin default " << var::get("Hash") << " min 1 max 16384" << std::endl;
+          std::cout << "option name " << "Ponder" << " type check default " << var::get("Ponder") << std::endl;
+          std::cout << "option name " << "Threads" << " type spin default " << var::get("Threads") << " min 1 max 16" << std::endl;
++#endif
+          std::cout << "option name " << "UCI_Chess960" << " type check default " << var::get("UCI_Chess960") << std::endl;
+ 
+          std::cout << "option name " << "Clear Hash" << " type button" << std::endl;
+diff --git a/search.cpp b/search.cpp
+index 53809ab..62384ef 100644
+--- a/search.cpp
++++ b/search.cpp
+@@ -24,6 +24,13 @@
+ #include "search.hpp"
+ #include "sort.hpp"
+ #include "thread.hpp"
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether the search's poll heard a stop, which also ends the wait after the search, as the stop's line
++// did when it stayed in the input
++static bool uci_wasi_stopped = false;
++#endif
+ #include "tt.hpp"
+ #include "var.hpp"
+ 
+@@ -332,6 +339,9 @@ void search(Search_Output & so, const Pos & pos, const Search_Input & si) {
+    var::update();
+ 
+    so.init(si, pos);
++#ifdef __wasi__
++   uci_wasi_stopped = false;
++#endif
+ 
+    // special cases
+ 
+@@ -410,6 +420,15 @@ void search(Search_Output & so, const Pos & pos, const Search_Input & si) {
+ 
+    // UCI analysis/ponder buffering
+ 
++#ifdef __wasi__
++   // UCI over WASI: a finished analysis or ponder search waits in the helper; a ponderhit or any other command but
++   // isready, which the helper answers, ends it, and the end of input ends it as a stop does
++   while ((!si.move || sg.ponder()) && !uci_wasi_stopped) {
++      if (uci_wait() & (UCI_STOP | UCI_PONDERHIT)) return;
++   }
++   if (uci_wasi_stopped) return;
++#endif
++
+    while (!si.move || sg.ponder()) {
+ 
+       std::string line;
+@@ -773,6 +792,22 @@ void Search_Global::poll() {
+ 
+    // input event?
+ 
++#ifdef __wasi__
++   // UCI over WASI: the search hears its input from the helper. A ponderhit does what it did, and a stop or a quit
++   // ends the search, as any command but isready did; the helper answers isready, and queues every other line for
++   // the UCI loop. Only a stop ends an analysis, a ponder search, or a go with no depth, time or clock.
++   int heard = uci_poll(!p_si->move || p_ponder || (p_si->depth >= Depth_Max && !p_si->smart && p_si->time >= 1E6));
++   if (heard & UCI_PONDERHIT) {
++      p_ponder = false;
++      if (p_flag || p_list.size() == 1) abort = true;
++   }
++   if (heard & UCI_STOP) {
++      p_ponder = false;
++      abort = true;
++      uci_wasi_stopped = true;
++   }
++#endif
++
+    if (var::SMP) G_IO.lock();
+ 
+    if (has_input()) {
+diff --git a/thread.cpp b/thread.cpp
+index 0a6aafa..bd09086 100644
+--- a/thread.cpp
++++ b/thread.cpp
+@@ -7,6 +7,9 @@
+ 
+ #include "libmy.hpp"
+ #include "thread.hpp"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ // classes
+ 
+@@ -43,8 +46,10 @@ static void input_program (Input * input);
+ // functions
+ 
+ void listen_input() {
++#ifndef __wasi__ // UCI over WASI: a module starts no thread, and its search polls the helper for its input
+    G_Thread = std::thread(input_program, &G_Input);
+    G_Thread.detach();
++#endif
+ }
+ 
+ static void input_program(Input * input) {
+@@ -67,7 +72,15 @@ bool peek_line(std::string & line) {
+ }
+ 
+ bool get_line(std::string & line) {
++#ifdef __wasi__
++   // UCI over WASI: the helper owns stdin, and gives each line without its line end
++   const char * l = uci_getline();
++   if (l == NULL) return false;
++   line = l;
++   return true;
++#else
+    return G_Input.get_line(line);
++#endif
+ }
+ 
+ Input::Input() {
+diff --git a/var.cpp b/var.cpp
+index 5e500c7..ee653a9 100644
+--- a/var.cpp
++++ b/var.cpp
+@@ -38,8 +38,14 @@ void update() {
+ 
+    Ponder    = get_bool("Ponder");
+    Threads   = get_int("Threads");
++#ifdef __wasi__
++   Threads   = 1; // UCI over WASI: a module starts no thread
++#endif
+    SMP       = Threads > 1;
+    Hash      = 1 << ml::log_2(get_int("Hash"));
++#ifdef __wasi__
++   if (Hash > 1024) Hash = 1024; // UCI over WASI: the Hash option's maximum
++#endif
+    Chess_960 = get_bool("UCI_Chess960");
+ }
+ 

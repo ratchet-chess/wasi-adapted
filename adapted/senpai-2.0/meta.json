@@ -1,0 +1,123 @@
+{
+  "name": "Senpai",
+  "version": "2.0",
+  "historical": true,
+  "eval": "hce",
+  "date": "2017-11-10",
+  "year": 2017,
+  "originalAuthors": [
+    "Fabien Letouzey"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "Built from a public mirror of the Senpai 2.0 source (github.com/B4dT0bi/senpai, tag 2.0), because the author published the release as an archive and keeps no public repo. Each text file of the archive is in the mirror, equal to it with LF line ends where the archive has CRLF. The readme states the GNU General Public License, version 3, and licence.txt has its text.",
+  "upstreamTag": "2.0",
+  "cpwPage": "Senpai",
+  "blurb": "Senpai 2.0 is the November 2017 release of Fabien Letouzey's GPL-licensed C++11 UCI chess engine, a rewrite of the Senpai he first published in 2014, ten years to the day after his Fruit 1.0. It pairs file-major bitboards with blockers-and-beyond or PEXT slider attacks, PVS with a young-brothers-wait parallel search, reverse futility, null-move and static null-move pruning, futility, late-move and SEE pruning, and logarithmic late-move reductions with restricted singular extensions, with killer, counter-move and history ordering, and a hand-crafted evaluation of mobility with safety and center weights, threats, king attacks, pawn structure, passed pawns and space, tuned by logistic regression. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "results": [
+    {
+      "where": "TCEC Season 11 Fourth Division",
+      "result": "2nd (promoted)",
+      "date": "2018-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 12 Third Division",
+      "result": "7th",
+      "date": "2018-04",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 13 Fourth Division",
+      "result": "5th",
+      "date": "2018-08",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its once-a-second poll and its wait after an analysis or ponder search read through the helper in place of its input thread; Threads is fixed to 1. Its stop throws a C++ exception, so the module uses wasm exception handling. The module takes the engine's blockers-and-beyond attacks, the native build its BMI2 PEXT path; both builds' moves and node counts are equal over a position file. Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Blockers_and_Beyond",
+      "label": "Blockers and Beyond",
+      "group": "Board",
+      "implementation": "Slider attacks by the blockers-and-beyond loop on a file-major bitboard; PEXT tables where BMI2 is built in."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with an easy-move exit, and more time when the score drops."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "At the last two plies, an eval a pawn per ply above beta returns at once."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move & Static Null Move",
+      "group": "Search",
+      "implementation": "Null move reduced by a quarter of the depth plus three; below depth 4, a static test of the opponent's best SEE gain."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Within four plies of the leaves, a node whose eval plus margin cannot reach alpha searches only tactical moves."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Late Move & SEE Pruning",
+      "group": "Search",
+      "implementation": "Quiet moves past six per ply of depth are skipped near the leaves, and moves that lose material by SEE within four plies."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reductions from the logarithms of depth and move number, halved at PV nodes; losing tactical moves lose a ply."
+    },
+    {
+      "key": "Singular_Extensions#RestrictedSE",
+      "label": "Restricted Singular Extensions",
+      "group": "Search",
+      "implementation": "At PV nodes from depth 6, the table move is extended when the others fail below its score minus half a pawn."
+    },
+    {
+      "key": "Young_Brothers_Wait_Concept",
+      "label": "Parallel Search (native)",
+      "group": "Search",
+      "implementation": "A master and helper threads share split points natively; the module searches on one thread."
+    },
+    {
+      "key": "Delta_Pruning",
+      "label": "Quiescence & Delta Pruning",
+      "group": "Search",
+      "implementation": "Captures that cannot lift the eval near alpha, and captures that lose by SEE, are skipped in the quiescence search."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killer, Counter Move & History",
+      "group": "Ordering",
+      "implementation": "The table move, captures by MVV/LVA with losing ones last, a killer, a counter move, then the history of quiet moves."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Four-entry clusters of 16-byte entries, with a pawn table of its own."
+    },
+    {
+      "key": "Mobility",
+      "label": "Mobility & Space",
+      "group": "Evaluation",
+      "implementation": "Mobility over safe squares with center weights, pawn threats, king attackers, pawn structure, passed pawns and space."
+    },
+    {
+      "key": "Automated_Tuning#LogisticRegression",
+      "label": "Logistic Regression Tuning",
+      "group": "Evaluation",
+      "implementation": "Evaluation weights in 1/10000 of a pawn, fitted by logistic regression."
+    }
+  ]
+}

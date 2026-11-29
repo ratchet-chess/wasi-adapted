@@ -1,0 +1,11 @@
+# Senpai 2.0, by Fabien Letouzey. Its readme states the GPL, version 3, and licence.txt has the text.
+# The author has no public repo. This is a public mirror. Its tag 2.0 holds every text file of the author's release
+# archive, senpai_20.zip, each equal to the archive's with LF line ends where the archive has CRLF.
+url=https://github.com/B4dT0bi/senpai
+commit=ebd3c557f16c86ba1eb6e249eda8c7c8d4b3cad3
+dir=src
+license=GPL-3.0-only
+module=senpai.wasm
+# It has no bench.
+compare=positions
+go="depth 12"
