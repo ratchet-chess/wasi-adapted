@@ -6,3 +6,4 @@ set -eu
   mv net.part eval-ml-8-152B-spsa.pnn
 }
 echo "ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa  eval-ml-8-152B-spsa.pnn" | sha256sum -c --quiet -
+sh "$SIMDE_SH" fetch

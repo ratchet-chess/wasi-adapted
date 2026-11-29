@@ -16,9 +16,12 @@ if [ "$kind" = native ]; then
   g++ -march=x86-64 $flags $defs -DARCHITECTURE_X64 -DUSE_SSE -DUSE_SSE2 -DUSE_SSE4 -DUSE_POPCNT -DUSE_AVX -DUSE_AVX2 -mavx -mfma -mavx2 \
     $sources -lpthread -o "$out"
 else
-  # The engine's portable path, which clang vectorizes with -msimd128: its SSE4 path through SIMDe was the slower one,
-  # at the same node counts. Syzygy's mmap and the debug break's raise are wasi-libc's emulations; a module opens no
-  # tablebase file. The stack is the native search thread's 8 MiB.
-  $CXX_WASI $flags $defs -msimd128 -I"$HELPER" -fno-exceptions -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_SIGNAL \
+  # The engine's SSE4 path compiled to 128-bit WebAssembly SIMD via SIMDe (tools/simde.sh, whose shim lowers
+  # _mm_maddubs_epi16 directly to Wasm SIMD128). Syzygy's mmap and the debug break's raise are wasi-libc's
+  # emulations; a module opens no tablebase file. The stack is the native search thread's 8 MiB.
+  (cd "$state" && sh "$SIMDE_SH" shim x86/sse4.1.h immintrin.h)
+  simd="-msimd128 -D__SSE__ -D__SSE2__ -D__SSE3__ -D__SSSE3__ -D__SSE4_1__ -DUSE_SSE -DUSE_SSE2 -DUSE_SSE4
+    -I$state/shim -I$state/simde -DSIMDE_FLOAT16_API=SIMDE_FLOAT16_API_PORTABLE"
+  $CXX_WASI $flags $defs $simd -I"$HELPER" -fno-exceptions -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_SIGNAL \
     $sources "$HELPER_O" -lwasi-emulated-mman -lwasi-emulated-signal -Wl,-z,stack-size=8388608 $WRAP -o "$out"
 fi

@@ -12,10 +12,14 @@ if [ "$kind" = native ]; then
   exit 0
 fi
 # The Makefile is not used: it has no architecture for a module, and its link adds -lpthread. The net runs on its
-# portable path, which clang vectorizes to 128-bit WebAssembly SIMD; its SSE4.1 path through SIMDe measured slower.
-# The tablebase code's mmap is wasi-libc's emulation. The stack is the native search thread's, 8 MiB.
+# SSE4.1 path compiled to 128-bit WebAssembly SIMD via SIMDe (tools/simde.sh, whose shim lowers _mm_maddubs_epi16
+# directly to Wasm SIMD128). The tablebase code's mmap is wasi-libc's emulation. The stack is the native search
+# thread's, 8 MiB.
 cd "$tree"
-$CXX_WASI -std=c++17 -O3 -DNDEBUG -fno-exceptions -Wall -Wcast-qual -Wno-c23-extensions -msimd128 -DIS_64BIT \
+(cd "$state" && sh "$SIMDE_SH" shim x86/sse4.1.h immintrin.h smmintrin.h tmmintrin.h emmintrin.h xmmintrin.h)
+simd="-msimd128 -D__SSE__ -D__SSE2__ -D__SSE3__ -D__SSSE3__ -D__SSE4_1__ -I$state/shim -I$state/simde
+  -DSIMDE_FLOAT16_API=SIMDE_FLOAT16_API_PORTABLE -DUSE_SSE2 -DUSE_SSSE3 -DUSE_SSE41"
+$CXX_WASI -std=c++17 -O3 -DNDEBUG -fno-exceptions -Wall -Wcast-qual -Wno-c23-extensions -flto $simd -DIS_64BIT \
   -DUSE_POPCNT -I"$HELPER" -D_WASI_EMULATED_MMAN \
   benchmark.cpp bitbase.cpp bitboard.cpp endgame.cpp evaluate.cpp main.cpp material.cpp misc.cpp movegen.cpp \
   movepick.cpp pawns.cpp position.cpp psqt.cpp search.cpp thread.cpp timeman.cpp tt.cpp uci.cpp ucioption.cpp \

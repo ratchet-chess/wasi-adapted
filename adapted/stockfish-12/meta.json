@@ -25,7 +25,7 @@
       "kind": "match"
     }
   ],
-  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the main thread's search runs on the UCI thread and Threads is fixed to 1; the net runs on its portable path, which clang vectorizes to 128-bit WebAssembly SIMD, and is compiled in by #embed in incbin's place; node counts equal the native build's and the release's bench; a bare go, which has no clock, ends at the end of input as an infinite one does; a finished infinite or ponder search waits in the helper for its stop; no Syzygy tablebases (the module has no files); Hash capped at 1024 MB.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the main thread's search runs on the UCI thread and Threads is fixed to 1; the net runs on its SSE4.1 path compiled to 128-bit WebAssembly SIMD via SIMDe and is compiled in by #embed in incbin's place; node counts equal the native build's and the release's bench; a bare go, which has no clock, ends at the end of input as an infinite one does; a finished infinite or ponder search waits in the helper for its stop; no Syzygy tablebases (the module has no files); Hash capped at 1024 MB.",
   "features": [
     {
       "key": "Magic_Bitboards",

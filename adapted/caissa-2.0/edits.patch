@@ -1,3 +1,17 @@
+diff --git a/src/backend/Common.cpp b/src/backend/Common.cpp
+--- a/src/backend/Common.cpp
++++ b/src/backend/Common.cpp
+@@ -17,7 +17,9 @@
+ void InitEngine()
+ {
+     // force rounding denormals to zero
+-#ifdef USE_SSE
++#ifdef __wasi__
++    // UCI over WASI: WebAssembly has no MXCSR denormal-flush register
++#elif defined(USE_SSE)
+     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+ #endif // USE_SSE
 diff --git a/src/backend/Evaluate.cpp b/src/backend/Evaluate.cpp
 index 552c64b..75b03c1 100644
 --- a/src/backend/Evaluate.cpp

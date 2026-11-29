@@ -8,3 +8,4 @@ get() { # get <url> <file> <sha256>
 # the net is a file of the networks repository (CC0), at the commit that added it
 get https://raw.githubusercontent.com/official-stockfish/networks/472d2a5f6a1dddebda96e9b92983b27cfac22b43/nn-82215d0fd0df.nnue \
   nn-82215d0fd0df.nnue 82215d0fd0df3cde17fc47ac024c5b5736823ec390200abdd705c44660c69ee4
+sh "$SIMDE_SH" fetch
