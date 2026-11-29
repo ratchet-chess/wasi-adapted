@@ -1,0 +1,123 @@
+{
+  "name": "Laser",
+  "version": "1.5",
+  "historical": true,
+  "eval": "hce",
+  "date": "2017-12-26",
+  "year": 2017,
+  "originalAuthors": [
+    "Jeffrey An",
+    "Michael An"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "v1.5",
+  "cpwPage": "Laser",
+  "blurb": "Laser 1.5 is the December 2017 release of Jeffrey An and Michael An's GPL-licensed C++11 UCI chess engine, first released in 2015, the version that took second place in both the Third and the Second Division of TCEC Season 11. It pairs magic bitboards, aspiration-window PVS with mate distance pruning, reverse futility pruning, razoring, adaptive null-move pruning with verification, internal iterative deepening, futility, move-count and SEE pruning, check and singular extensions and logarithmic late-move reductions with killers, a butterfly history and a counter-move history, and a hand-crafted tapered evaluation of mobility, king safety, threats, pawn structure, outposts and imbalance behind an evaluation cache. Adapted to UCI over WASI with its search on the poll helper in place of its search thread.",
+  "results": [
+    {
+      "where": "TCEC Season 11 Third Division",
+      "result": "2nd (17.5/28; promoted)",
+      "date": "2018-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 11 Second Division",
+      "result": "2nd (17.5/28; promoted)",
+      "date": "2018-01",
+      "kind": "tournament"
+    },
+    {
+      "where": "TCEC Season 11 First Division",
+      "result": "6th (24.5/56)",
+      "date": "2018-02",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper, with the search on the UCI thread and Threads fixed to 1; its x86 assembly bit operations are replaced by the engine's own portable ones; node counts equal the native build's on x86-64 over the bench's positions at the bench's depth. No Syzygy tablebases; Hash and EvalCache capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for sliding attacks, with magics found at start from a fixed seed."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with aspiration windows from depth 6, and an easy-move check."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Reverse Futility Pruning",
+      "group": "Search",
+      "implementation": "Static null-move pruning up to depth 6, by a table of margins."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "A quiescence search decides nodes up to depth 3 far below alpha."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Adaptive null-move pruning, reduced more when further ahead, with a verification search from depth 10."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "A reduced search finds a move to try first where the hash table has none."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Futility & Move Count Pruning",
+      "group": "Search",
+      "implementation": "Futility, late-move-with-poor-history and SEE pruning of moves at low depths."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "Check extensions, and the hash move extended from depth 7 when a lowered-window search of the others fails low."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Logarithmic reductions by depth and move number, less for killers and PV nodes, more for poor history and cut nodes."
+    },
+    {
+      "key": "Countermove_Heuristic",
+      "label": "Killers & Histories",
+      "group": "Ordering",
+      "implementation": "Killer moves, a butterfly history and a counter-move history order the quiet moves."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Two slots per bucket, with age, bounds and depth."
+    },
+    {
+      "key": "Evaluation_Hash_Table",
+      "label": "Evaluation Cache",
+      "group": "Tables",
+      "implementation": "A cache of static evaluations, sized by its own option."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Mobility, king safety, threats, pawn structure, outposts and material imbalance, tapered by phase."
+    },
+    {
+      "key": "Texel's_Tuning_Method",
+      "label": "Texel's Tuning",
+      "group": "Evaluation",
+      "implementation": "Weights tuned with reinforcement learning, coordinate descent and a variation of Texel's method."
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+diff --git a/common.h b/common.h
+index 8af3c26..da811c9 100644
+--- a/common.h
++++ b/common.h
+@@ -23,7 +23,13 @@
+ #include <chrono>
+ #include <string>
+ 
++#ifdef __wasi__
++// UCI over WASI: x86 assembly has no WebAssembly form, so the module takes the portable bit operations, which give
++// the same results
++#define USE_INLINE_ASM false
++#else
+ #define USE_INLINE_ASM true
++#endif
+ 
+ const int WHITE = 0;
+ const int BLACK = 1;
+diff --git a/search.cpp b/search.cpp
+index c700cc1..68b9514 100644
+--- a/search.cpp
++++ b/search.cpp
+@@ -23,6 +23,12 @@
+ #include <iostream>
+ #include <mutex>
+ #include <thread>
++#ifdef __wasi__
++#include "uci_wasi.h"
++
++// UCI over WASI: whether only a stop ends this search: go infinite, a depth search to the maximum depth
++bool uciWasiInfinite = false;
++#endif
+ #include <vector>
+ #include "eval.h"
+ #include "evalhash.h"
+@@ -519,8 +525,21 @@ void getBestMove(Board *b, int mode, int value, Move *bestMove, MoveList *movesT
+         easyMoveInfo.reset();
+ 
+     // When pondering, we must continue "searching" until given a stop or ponderhit command.
++#ifdef __wasi__
++    // UCI over WASI: a finished ponder search waits for its ponderhit or stop in the helper
++    while (isPonderSearch && !isStop) {
++        int heard = uci_wait();
++        if (heard & UCI_STOP) {
++            stopPonder();
++            isStop = true;
++            stopSignal = true;
++        }
++        if (heard & UCI_PONDERHIT) stopPonder();
++    }
++#else
+     while (isPonderSearch && !isStop)
+         std::this_thread::sleep_for(std::chrono::milliseconds(50));
++#endif
+ 
+     printStatistics();
+ 
+@@ -928,6 +947,21 @@ int PVS(Board &b, int depth, int alpha, int beta, int threadID, bool isCutNode,
+     //----------------------------Main search loop------------------------------
+     for (Move m = moveSorter.nextMove(); m != NULL_MOVE;
+               m = moveSorter.nextMove()) {
++#ifdef __wasi__
++        // UCI over WASI: the search runs on the UCI thread, so it hears its input here, beside its time check, every
++        // 256 moves, while pondering too. A stop ends the search and a ponderhit ends pondering, as the UCI thread's
++        // did.
++        static unsigned uciWasiMoves = 0;
++        if (threadID == 0 && (++uciWasiMoves & 255) == 0) {
++            int heard = uci_poll(isPonderSearch || uciWasiInfinite);
++            if (heard & UCI_STOP) {
++                stopPonder();
++                isStop = true;
++                stopSignal = true;
++            }
++            if (heard & UCI_PONDERHIT) stopPonder();
++        }
++#endif
+         // Check for a timeout
+         if (!isPonderSearch) {
+             uint64_t timeSoFar = getTimeElapsed(searchParamsArray[0]->startTime);
+diff --git a/uci.cpp b/uci.cpp
+index b77e1a7..835c7e4 100644
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -23,6 +23,9 @@
+ #include <sstream>
+ #include <vector>
+ #include <thread>
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ #include <random>
+ 
+ #include "common.h"
+@@ -73,6 +76,9 @@ static int BUFFER_TIME = DEFAULT_BUFFER_TIME;
+ extern std::atomic<bool> isStop;
+ extern std::atomic<bool> stopSignal;
+ extern TwoFoldStack twoFoldPositions[MAX_THREADS];
++#ifdef __wasi__
++extern bool uciWasiInfinite;
++#endif
+ 
+ 
+ int main() {
+@@ -99,7 +105,14 @@ int main() {
+     cout << name << " " << version << " by " << author << endl;
+ 
+     while (input != "quit") {
++#ifdef __wasi__
++        // UCI over WASI: the helper owns stdin, and gives each line without its line end, or none at the end of input
++        const char *line = uci_getline();
++        if (line == NULL) break;
++        input = line;
++#else
+         getline(std::cin, input);
++#endif
+         stringToLowerCase(input);
+         inputVector = split(input, ' ');
+         std::cin.clear();
+@@ -111,12 +124,22 @@ int main() {
+         if (input == "uci") {
+             cout << "id name " << name << " " << version << endl;
+             cout << "id author " << author << endl;
++#ifdef __wasi__
++            // UCI over WASI: a module starts no thread, and allocates at most what a browser grants
++            cout << "option name Threads type spin default " << DEFAULT_THREADS
++                 << " min " << MIN_THREADS << " max " << 1 << endl;
++            cout << "option name Hash type spin default " << DEFAULT_HASH_SIZE
++                 << " min " << MIN_HASH_SIZE << " max " << 1024 << endl;
++            cout << "option name EvalCache type spin default " << DEFAULT_HASH_SIZE
++                 << " min " << MIN_HASH_SIZE << " max " << 1024 << endl;
++#else
+             cout << "option name Threads type spin default " << DEFAULT_THREADS
+                  << " min " << MIN_THREADS << " max " << MAX_THREADS << endl;
+             cout << "option name Hash type spin default " << DEFAULT_HASH_SIZE
+                  << " min " << MIN_HASH_SIZE << " max " << MAX_HASH_SIZE << endl;
+             cout << "option name EvalCache type spin default " << DEFAULT_HASH_SIZE
+                  << " min " << MIN_HASH_SIZE << " max " << MAX_HASH_SIZE << endl;
++#endif
+             cout << "option name Ponder type check default false" << endl;
+             cout << "option name MultiPV type spin default " << DEFAULT_MULTI_PV
+                  << " min " << MIN_MULTI_PV << " max " << MAX_MULTI_PV << endl;
+@@ -207,8 +230,15 @@ int main() {
+             bestMove = NULL_MOVE;
+             isStop = false;
+             stopSignal = false;
++#ifdef __wasi__
++            // UCI over WASI: the search runs on the UCI thread, and polls the helper for its input. Only a stop ends
++            // go infinite, read as a depth search to the maximum depth.
++            uciWasiInfinite = mode == DEPTH && value >= MAX_DEPTH;
++            getBestMove(&board, mode, value, &bestMove, &movesToSearch);
++#else
+             searchThread = std::thread(getBestMove, &board, mode, value, &bestMove, &movesToSearch);
+             searchThread.detach();
++#endif
+         }
+         else if (input == "ponderhit") {
+             stopPonder();
+@@ -231,6 +261,9 @@ int main() {
+                         threads = MIN_THREADS;
+                     if (threads > MAX_THREADS)
+                         threads = MAX_THREADS;
++#ifdef __wasi__
++                    threads = 1; // UCI over WASI: a module starts no thread
++#endif
+                     setNumThreads(threads);
+                 }
+                 else if (inputVector.at(2) == "hash") {
+@@ -239,6 +272,9 @@ int main() {
+                         MB = MIN_HASH_SIZE;
+                     if (MB > MAX_HASH_SIZE)
+                         MB = MAX_HASH_SIZE;
++#ifdef __wasi__
++                    if (MB > 1024) MB = 1024; // UCI over WASI: the Hash option's maximum
++#endif
+                     setHashSize(MB);
+                 }
+                 else if (inputVector.at(2) == "evalcache") {
+@@ -247,6 +283,9 @@ int main() {
+                         MB = MIN_HASH_SIZE;
+                     if (MB > MAX_HASH_SIZE)
+                         MB = MAX_HASH_SIZE;
++#ifdef __wasi__
++                    if (MB > 1024) MB = 1024; // UCI over WASI: the EvalCache option's maximum
++#endif
+                     setEvalCacheSize(MB);
+                 }
+                 else if (inputVector.at(2) == "ponder") {

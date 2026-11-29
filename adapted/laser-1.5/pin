@@ -1,0 +1,9 @@
+# Laser 1.5, by Jeffrey An and Michael An. Its files state the GPL, version 3 or any later version.
+url=https://github.com/jeffreyan11/laser-chess-engine
+commit=a175c72f9182959b3bd610319f38cf22f298e920
+license=GPL-3.0-or-later
+module=laser.wasm
+# Its bench is a UCI command, which a command line cannot start, so the two builds are compared over the bench's
+# own positions at the bench's depth.
+compare=positions
+go="depth 11"
