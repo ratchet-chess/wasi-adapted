@@ -1,0 +1,9 @@
+# Koivisto 7.14, by Kim Kahre and Finn Eggers. Its files state the GPL, version 3 or any later version. Its net is
+# KoivistoNetworks' default.net, under the MIT License. The commit that sets version 7.14, the development build
+# that won League 2 of TCEC Season 22; its nearest releases are v7.0 and v8.0.
+url=https://github.com/Luecx/Koivisto
+commit=7ae72bce6686e4af6611a7e2176a7a63005aae2e
+license=GPL-3.0-or-later
+module=koivisto.wasm
+compare=bench
+nodes=3237237
