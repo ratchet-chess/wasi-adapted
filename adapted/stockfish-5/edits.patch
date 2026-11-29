@@ -1,0 +1,196 @@
+--- orig/search.cpp
++++ src/search.cpp
+@@ -36,6 +36,11 @@
+ #include "tt.h"
+ #include "ucioption.h"
+ 
++#ifdef __wasi__ // UCI over WASI: no timer thread, so search() calls the timer's check every so many nodes
++void check_time();
++namespace { int timerCalls; }
++#endif
++
+ namespace Search {
+ 
+   volatile SignalsType Signals;
+@@ -228,6 +233,9 @@
+ 
+   Threads.timer->run = true;
+   Threads.timer->notify_one(); // Wake up the recurring timer
++#ifdef __wasi__ // UCI over WASI: the timer's count starts with the search
++  timerCalls = 0;
++#endif
+ 
+   id_loop(RootPos); // Let's start searching !
+ 
+@@ -262,7 +270,12 @@
+   if (!Signals.stop && (Limits.ponder || Limits.infinite))
+   {
+       Signals.stopOnPonderhit = true;
++#ifdef __wasi__ // UCI over WASI: no other thread can set the stop, so wait on input
++      while (!Signals.stop)
++          UCI::wait();
++#else
+       RootPos.this_thread()->wait_for(Signals.stop);
++#endif
+   }
+ 
+   // Best move could be MOVE_NONE when searching on a stalemate position
+@@ -467,6 +480,14 @@
+     Thread* thisThread = pos.this_thread();
+     inCheck = pos.checkers();
+ 
++#ifdef __wasi__ // UCI over WASI: the timer's check, which polls the input
++    if (++timerCalls > 4096)
++    {
++        timerCalls = 0;
++        check_time();
++    }
++#endif
++
+     if (SpNode)
+     {
+         splitPoint = ss->splitPoint;
+@@ -1615,6 +1636,10 @@
+       dbg_print();
+   }
+ 
++#ifdef __wasi__ // UCI over WASI: the UCI thread is this thread, so the search reads its input
++  UCI::poll();
++#endif
++
+   if (Limits.ponder)
+       return;
+ 
+--- orig/thread.cpp
++++ src/thread.cpp
+@@ -45,14 +45,20 @@
+ 
+  template<typename T> T* new_thread() {
+    T* th = new T();
++#ifdef __wasi__ // UCI over WASI: one thread, so a thread object starts no thread
++   (void)start_routine;
++#else
+    thread_create(th->handle, start_routine, th); // Will go to sleep
++#endif
+    return th;
+  }
+ 
+  void delete_thread(ThreadBase* th) {
+    th->exit = true; // Search must be already finished
++#ifndef __wasi__ // UCI over WASI: one thread, so there is no thread to join
+    th->notify_one();
+    thread_join(th->handle); // Wait for thread termination
++#endif
+    delete th;
+  }
+ 
+@@ -189,6 +195,9 @@
+ 
+   timer = new_thread<TimerThread>();
+   push_back(new_thread<MainThread>());
++#ifdef __wasi__ // UCI over WASI: what the main thread's idle loop does when it first sleeps
++  main()->thinking = false;
++#endif
+   read_uci_options();
+ }
+ 
+@@ -381,6 +390,12 @@
+           || std::count(limits.searchmoves.begin(), limits.searchmoves.end(), *it))
+           RootMoves.push_back(RootMove(*it));
+ 
++#ifdef __wasi__ // UCI over WASI: one thread, so the UCI thread runs what the main thread's idle loop runs
++  main()->searching = true;
++  Search::think();
++  main()->searching = false;
++#else
+   main()->thinking = true;
+   main()->notify_one(); // Starts main thread
++#endif
+ }
+--- orig/uci.cpp
++++ src/uci.cpp
+@@ -29,6 +29,9 @@
+ #include "thread.h"
+ #include "tt.h"
+ #include "ucioption.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ using namespace std;
+ 
+@@ -135,9 +138,28 @@
+     Threads.start_thinking(pos, limits, SetupStates);
+   }
+ 
++#ifdef __wasi__ // UCI over WASI: what UCI::loop does for the same commands
++  void heard(int h) {
++
++    if ((h & UCI_STOP) || ((h & UCI_PONDERHIT) && Search::Signals.stopOnPonderhit))
++        Search::Signals.stop = true;
++    else if (h & UCI_PONDERHIT)
++        Search::Limits.ponder = false;
++  }
++#endif
++
+ } // namespace
+ 
+ 
++#ifdef __wasi__
++/// UCI::poll() handles the input that waits now; check_time() calls it.
++/// UCI::wait() waits for input where the search waited for another thread's stop.
++
++void UCI::poll() { heard(uci_poll(Search::Limits.infinite || Search::Limits.ponder)); }
++void UCI::wait() { heard(uci_wait()); }
++#endif
++
++
+ /// Wait for a command from the user, parse this text string as an UCI command,
+ /// and call the appropriate functions. Also intercepts EOF from stdin to ensure
+ /// that we exit gracefully if the GUI dies unexpectedly. In addition to the UCI
+@@ -152,8 +174,16 @@
+       cmd += std::string(argv[i]) + " ";
+ 
+   do {
++#ifdef __wasi__ // UCI over WASI: the helper owns stdin, so cin is never read
++      if (argc == 1)
++      {
++          const char* line = uci_getline();
++          cmd = line ? line : "quit";
++      }
++#else
+       if (argc == 1 && !getline(cin, cmd)) // Block here waiting for input
+           cmd = "quit";
++#endif
+ 
+       istringstream is(cmd);
+ 
+--- orig/ucioption.cpp
++++ src/ucioption.cpp
+@@ -70,8 +70,13 @@
+   o["Aggressiveness"]           << Option(100, 0, 200, on_eval);
+   o["Cowardice"]                << Option(100, 0, 200, on_eval);
+   o["Min Split Depth"]          << Option(0, 0, 12, on_threads);
++#ifdef __wasi__ // UCI over WASI: one thread, and a 32-bit address space
++  o["Threads"]                  << Option(1, 1, 1, on_threads);
++  o["Hash"]                     << Option(32, 1, 1024, on_hash_size);
++#else
+   o["Threads"]                  << Option(1, 1, MAX_THREADS, on_threads);
+   o["Hash"]                     << Option(32, 1, 16384, on_hash_size);
++#endif
+   o["Clear Hash"]               << Option(on_clear_hash);
+   o["Ponder"]                   << Option(true);
+   o["OwnBook"]                  << Option(false);
+--- orig/ucioption.h
++++ src/ucioption.h
+@@ -62,6 +62,10 @@
+ 
+ void init(OptionsMap&);
+ void loop(int argc, char* argv[]);
++#ifdef __wasi__ // UCI over WASI: the search runs on the UCI thread and hears input through these
++void poll();
++void wait();
++#endif
+ 
+ } // namespace UCI
+ 

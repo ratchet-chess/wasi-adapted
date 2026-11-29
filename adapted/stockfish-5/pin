@@ -1,0 +1,8 @@
+# Stockfish 5, by Tord Romstad, Marco Costalba and Joona Kiiski
+url=https://github.com/official-stockfish/Stockfish
+commit=54f8a9cb138a1bc0b0054b98f911fafd8d1b03ad
+dir=src
+license=GPL-3.0-or-later
+module=stockfish.wasm
+compare=bench
+nodes=8732553

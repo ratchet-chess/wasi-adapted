@@ -1,0 +1,107 @@
+{
+  "name": "Stockfish",
+  "version": "5",
+  "historical": true,
+  "eval": "hce",
+  "date": "2014-05-31",
+  "year": 2014,
+  "originalAuthors": [
+    "Tord Romstad",
+    "Marco Costalba",
+    "Joona Kiiski",
+    "Stockfish contributors"
+  ],
+  "originalLanguage": "C++",
+  "upstreamTag": "sf_5",
+  "cpwPage": "Stockfish",
+  "blurb": "Stockfish 5 is the May 2014 release of the open-source Stockfish chess engine, forked from Glaurung 2.1 in 2008 and by then developed through Fishtest distributed testing. Its search pairs razoring, futility and move-count pruning, null move with verification, ProbCut, singular extensions and log-based late move reductions with countermove and follow-up move ordering; its hand-written evaluation tapers middlegame and endgame scores and weighs king danger and a quadratic material imbalance. Adapted to UCI over WASI from the pinned sf_5 commit.",
+  "results": [
+    {
+      "where": "TCEC Season 6 Superfinal (dev 170514)",
+      "result": "1st (35½–28½ vs Komodo 7)",
+      "date": "2014-05",
+      "kind": "match"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the main thread's search runs on the UCI thread, the timer thread's check runs from the search every 4096 nodes, and Threads is fixed to 1; node counts equal the native build's and the release's bench; a finished infinite or ponder search waits in the helper for its stop; the portable popcount and bit scan stand in for x86 assembly; Hash capped at 1024 MB.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Fancy magic bitboards for slider attacks, the magics found at startup by a seeded generator with per-rank boosters."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Null-window searches after the first move, re-searched with the full window when they beat alpha in a PV node."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "From depth 5, a root window of 16 either side of the previous score, widened by half again on each fail."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Reduction of 3 plies, plus a quarter of the depth and a ply per pawn of eval over beta, verified from depth 12."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reductions from a log(depth) times log(move number) table by PV and improving, more at cut nodes, less for countermoves."
+    },
+    {
+      "key": "Singular_Extensions",
+      "label": "Singular Extensions",
+      "group": "Search",
+      "implementation": "From depth 8, a lower-bound TT move that the exclusion search shows to stand alone is extended a ply."
+    },
+    {
+      "key": "ProbCut",
+      "label": "ProbCut",
+      "group": "Search",
+      "implementation": "From depth 5, good captures searched 4 plies shallower against beta plus 200 cut the node when they hold."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Below depth 4 with no TT move, a quiescence search under alpha minus a depth margin returns its score."
+    },
+    {
+      "key": "Futility_Pruning#Move_Count_Based_Pruning",
+      "label": "Move Count Pruning",
+      "group": "Search",
+      "implementation": "Below depth 16, quiet moves past a move count set by depth and improving are skipped."
+    },
+    {
+      "key": "Countermove_Heuristic",
+      "label": "Countermoves",
+      "group": "Ordering",
+      "implementation": "Two countermoves per piece and square of the last move, and two follow-up moves for the move before it."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Middlegame and endgame score pairs interpolated by a phase from non-pawn material, with endgame scale factors."
+    },
+    {
+      "key": "King_Safety#Attack_Units",
+      "label": "King Danger",
+      "group": "Evaluation",
+      "implementation": "Attack units from king-zone attackers, contact and safe checks index a precomputed king danger table."
+    },
+    {
+      "key": "Material",
+      "label": "Material Imbalance",
+      "group": "Evaluation",
+      "implementation": "A second-degree polynomial of piece counts, by Tord Romstad, kept in a per-thread material hash table."
+    }
+  ]
+}
