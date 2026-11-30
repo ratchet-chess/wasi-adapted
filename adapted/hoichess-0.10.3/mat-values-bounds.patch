@@ -1,0 +1,13 @@
+--- a/src/tree.cc
++++ b/src/tree.cc
+@@ -231,8 +231,9 @@
+ #endif
+ 				) {
+ 			/* TODO This could be improved I think */
++			/* the gate: cap_ptype() is NO_PIECE (7) on en passant and quiet promotions, past mat_values[6] */
+ 			score += 10000
+-				+ mat_values[mov.cap_ptype()]
++				+ (mov.is_capture() ? mat_values[mov.cap_ptype()] : 0)
+ 				- mat_values[mov.ptype()];
+ #ifdef HOICHESS
+ 			if (mov.is_promotion()) {

@@ -1,0 +1,17 @@
+# HoiChess 0.10.3, by Holger Ruckdeschel (2007-12-18). LICENSE is the GNU General Public License, version 2, and
+# README and every source file header state "either version 2 of the License, or (at your option) any later version".
+# Debian's hoichess_0.10.3.orig.tar.gz on snapshot.debian.org.
+url=https://snapshot.debian.org/archive/debian/20080115T000000Z/pool/main/h/hoichess/hoichess_0.10.3.orig.tar.gz
+sha256=1ddde930095d6809811ca7bfe95c99cbf32b3ed9ce07bb222da07c34a058b790
+dir=hoichess_0.10.3
+license=GPL-2.0-or-later
+module=hoichess.wasm
+# Speaks XBoard protocol version 2 with setboard=1 and sd N. Its cmd_setboard requires all six FEN fields, so
+# positions.txt holds full 6-field Bratko-Kopec FENs. Both builds run without a book.dat or hoichess.rc file.
+compare=positions
+go="depth 7"
+native=xboard
+# Node::score_moves() indexes mat_values[mov.cap_ptype()] for en passant and quiet promotions, where cap_ptype() is
+# NO_PIECE (7), reading past mat_values[6] into whatever linker-placed data follows it. The gate guards that index
+# with mov.is_capture() so both builds order those moves identically.
+gate=mat-values-bounds.patch

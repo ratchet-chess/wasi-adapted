@@ -1,0 +1,88 @@
+{
+  "name": "HoiChess",
+  "version": "0.10.3",
+  "historical": true,
+  "eval": "hce",
+  "date": "2007-12-18",
+  "year": 2007,
+  "originalAuthors": [
+    "Holger Ruckdeschel"
+  ],
+  "originalLanguage": "C++",
+  "blurb": "HoiChess 0.10.3 is the December 2007 GPL release of Holger Ruckdeschel's XBoard chess engine in C++ (from a shared source tree with HoiXiangqi). It uses rotated bitboards for sliding piece attacks and searches with Principal Variation Search inside aspiration windows, null-move pruning, internal iterative deepening, check and recapture extensions, futility and extended futility pruning, and quiescence search. Move ordering combines transposition moves, killers, and a history table, while evaluation uses a three-phase material model with a pawn hash table and an evaluation cache. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build using the XBoard shim: HoiChess keeps its XBoard protocol 2 command loop, with stdio redirected through uci_xboard.h, Search::check_time() polling uci_xboard_poll(), and a line rewriter converting mate scores to XBoard's 100000+N form. Background pondering and analysis threads are disabled under __wasi__ (analyze=0), book loading is disabled without C++ exceptions since a module has no files, and cmd_new() resets the depth limit. Both builds run with built-in default table sizes and no book.dat or hoichess.rc, compared over full six-field Bratko-Kopec FENs because cmd_setboard requires six arguments. Because Node::score_moves() reads mat_values[NO_PIECE] (index 7 past mat_values[6]) on en passant and quiet promotions, the comparison applies mat-values-bounds.patch as a gate.",
+  "features": [
+    {
+      "key": "Rotated_Bitboards",
+      "label": "Rotated Bitboards",
+      "group": "Board",
+      "implementation": "Maintains normal, 90-degree, and +/-45-degree rotated occupancy bitboards with 256-entry attack lookup tables."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal Variation Search with null-window scouts after the first legal move at root and interior nodes."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening narrows the root window to +/-50 around the prior score and re-searches on fail-low or fail-high."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "R = 2 null-move pruning skipped in check, after a previous null move, and in the endgame phase."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "Searches two plies shallower when no transposition table move is present above depth 2."
+    },
+    {
+      "key": "Futility_Pruning#Extended_Futility_Pruning",
+      "label": "Futility & Extended Futility",
+      "group": "Search",
+      "implementation": "Prunes quiet non-checking moves at depth 1 (margin 300) and depth 2 (margin 500, also reducing depth by one ply)."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Check & Recapture Extensions",
+      "group": "Search",
+      "implementation": "Extends by one ply when in check or after a sequence of heavy recaptures."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Tactical capture search at leaf nodes with stand-pat cutoffs and transposition table storage."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "Orders transposition moves, captures, killer moves per ply, and a per-side history heuristic table."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "32 MB main hash table storing 64-bit Zobrist keys, depth, score, bound type, and best move."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "4 MB pawn structure hash table caching phase-tagged pawn scores and passed-pawn bitboards."
+    },
+    {
+      "key": "Evaluation_Hash_Table",
+      "label": "Evaluation Cache",
+      "group": "Tables",
+      "implementation": "4 MB evaluation cache storing full-position static evaluation scores keyed by Zobrist hash."
+    }
+  ]
+}
