@@ -1,0 +1,54 @@
+--- a/gnuchess.c
++++ b/gnuchess.c
+@@ -798,7 +798,8 @@
+     {
+       j = (node->f<<6) + node->t; if (side == black) j |= 0x1000;
+       if (history[j] < 150) history[j] += 2*depth;
+-      if (node->t != (GameList[GameCnt].gmove & 0xFF))
++      /* gate: at the root GameCnt is -1 after new or edit, and GameList[-1] reads past the table's start */
++      if (node->t != ((GameCnt >= 0 ? GameList[GameCnt].gmove : 0) & 0xFF))
+         if (best <= beta) killr3[ply] = mv;
+         else if (mv != killr1[ply])
+           {
+--- a/nondsp.c
++++ b/nondsp.c
+@@ -147,8 +147,18 @@
+         }
+       if (strcmp(s,"quit") == 0) quit = true;
+       if (strcmp(s,"post") == 0) post = !post;
+-      if (strcmp(s,"set") == 0) EditBoard();
+-      if (strcmp(s,"go") == 0) ok = true;
++      /* gate: XBoard's edit sets up a position as set does */
++      if (strcmp(s,"set") == 0 || strcmp(s,"edit") == 0) EditBoard();
++      /* gate: XBoard's go leaves force mode and plays the side to move */
++      if (strcmp(s,"go") == 0)
++        {
++          ok = true;
++          if (force)
++            {
++              force = false;
++              computer = opponent; opponent = otherside[computer];
++            }
++        }
+       if (strcmp(s,"help") == 0) help();
+       if (strcmp(s,"force") == 0) force = !force;
+       if (strcmp(s,"book") == 0) Book = NULL;
+@@ -302,6 +312,8 @@
+   do
+   {
+     scanz("%s",s);
++    /* gate: XBoard's edit names a piece in upper case */
++    s[0] = tolower(s[0]);
+     if (s[0] == '#')
+       {
+         for (sq = 0; sq < 64; sq++)
+@@ -345,7 +357,8 @@
+ unsigned short bstline[];
+ char ch;
+ {
+-#ifndef CHESSTOOL
++/* gate: print the thinking lines in the chesstool build too, as the module does */
++#if 1
+ register int i;
+   printz("%2d%c  %5d %4ld %7ld   ",Sdepth,ch,score,et,NodeCnt);
+   for (i = 1; bstline[i] > 0; i++)

@@ -1,0 +1,92 @@
+{
+  "name": "GNU Chess",
+  "version": "1989-08",
+  "historical": true,
+  "eval": "hce",
+  "date": "1989-08-01",
+  "year": 1989,
+  "originalAuthors": [
+    "Stuart Cracraft",
+    "John Stanback",
+    "Hans Eric Sandström"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from 4.3BSD-Reno's usr/src/games/chess as the unix-history-repo holds it at tag BSD-4_3_Reno, every file byte-equal to the TUHS 4.3BSD-Reno source tarball. DOCUMENTATION/COPYING holds the 1986-1987 GNU Chess General Public License (copyleft, requiring Corresponding Source in Section 3). The BSD Makefile, the Regents' pathnames.h, the curses front end uxdsp.c and the separate Xchess program are left out.",
+  "cpwPage": "GNU_Chess",
+  "blurb": "The GNU Chess that 4.3BSD-Reno shipped as its chess game: John Stanback's 1988 rewrite of the Free Software Foundation's program, with the opening book as proofread in August 1989 and Hans Eric Sandström's table-driven move generator of June 1989. Its sources name no version, so the folder is named for the last entry of its change log. It searches by iterative deepening inside a 90-point aspiration window, extends checks, recaptures, pawn threats and mate threats up to 11 plies past the nominal depth, and orders moves with four killer slots and a history table. Its evaluation scores mobility, pins and X-ray attacks, king safety and pawn structure, with weights reset by the material on the board. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of nondsp.c's chesstool interface with the BSD Makefile's -DNEWMOVE=12, the standard headers forced in so malloc keeps its pointer and time its time_t. The chesstool interface predates XBoard, so guarded edits in nondsp.c take stdin and stdout for helper/uci_xboard.c with UCI_XBOARD_EDIT: go leaves force mode and plays the side to move, edit is set's alias with pieces case-folded, sd is refused so a depth goes as depth N (capped at 29, the engine's own default), the thinking lines that the build without CHESSTOOL prints are printed, the module stays alive after a mate or a draw and writes no chess.lst, and the shim is polled every 1024 nodes for stop. The comparison applies a gate with the same go, edit and thinking-line glue to both builds, and reads the root's GameList[-1], an undefined read, as no move. The transposition table is off, as the engine's NewGame sets it, and the opening book is not embedded.",
+  "features": [
+    {
+      "key": "Table-driven_Move_Generation",
+      "label": "Table-Driven Movegen",
+      "group": "Board",
+      "implementation": "Hans Eric Sandström's move.c (NEWMOVE 12): precomputed nextpos and nextdir tables per piece type and square, walked over the 8x8 board."
+    },
+    {
+      "key": "Attack_and_Defend_Maps",
+      "label": "Attack Tables",
+      "group": "Board",
+      "implementation": "Per-square attack words (atak[2][64]) holding attacker counts and the lowest-valued attacker, rebuilt for evaluation and capture ordering."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Depth-by-depth alpha-beta from SelectMove, feeding each iteration's principal variation into killer slot zero."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A window of 90 points around the previous score and its running average, re-searched to -9000 or +9000 on a fail."
+    },
+    {
+      "key": "Extensions",
+      "label": "Tactical Extensions",
+      "group": "Search",
+      "implementation": "Check, recapture, pawn-threat and alternating-check mate-threat extensions, up to 11 plies past the nominal depth."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Capture Quiescence",
+      "group": "Search",
+      "implementation": "Captures and promotions past the horizon, cut off when the static score plus the capture's value falls below alpha."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Four Killer Slots",
+      "group": "Ordering",
+      "implementation": "A principal-variation or mate killer (killr0), two beta-cutoff killers (killr1, killr2) and a best-move killer (killr3) per ply."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "An 8K side-from-to table raised by twice the depth at each best move, capped at 150."
+    },
+    {
+      "key": "Repetitions",
+      "label": "Repetition Draws",
+      "group": "Search",
+      "implementation": "Scans the game record for repeated positions near the root and scores a repeated line as a draw, with a contempt setting."
+    },
+    {
+      "key": "Mobility",
+      "label": "Mobility and Pins",
+      "group": "Evaluation",
+      "implementation": "BRscan counts bishop and rook mobility, X-ray attacks and pins, and counts a pinned piece as hung."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety",
+      "group": "Evaluation",
+      "implementation": "KingScan penalizes checking lines, enemy control of the squares around the king, and a king with no pawns beside it."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Material-Staged Weights",
+      "group": "Evaluation",
+      "implementation": "UpdateWeights resets king, pawn and development terms from the material left, and ScoreLoneKing drives a bare king in the ending."
+    }
+  ]
+}

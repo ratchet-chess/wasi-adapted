@@ -1,0 +1,31 @@
+# The GNU Chess of 4.3BSD-Reno (usr/src/games/chess): John Stanback's 1988 program ("Revision: 4-25-88") with
+# Hans Eric Sandström's move generator (move.c, 890606). Its sources state no version; DOCUMENTATION/CHANGES ends
+# 1989-08-01, which names the folder. The unix-history-repo is a mirror: every one of the folder's 78 files is
+# byte-equal to games/chess/ in TUHS's 4.3BSD-Reno src.tar.gz
+# (https://www.tuhs.org/Archive/Distributions/UCB/4BSD/4.3BSD-Reno/src.tar.gz, sha256
+# 40811c03d3aadc9b459c8977b89f0e723f61154cb70f86f3a8b51526645cbee4), and chess.6 is the same symlink; the tarball
+# also holds two obj links and a compiled Xchess/xchess. DOCUMENTATION/COPYING holds the 1986-1987 GNU Chess General
+# Public License.
+url=https://github.com/dspinellis/unix-history-repo
+commit=e36aea743b64478ee491d1f605752fe02928c9b1
+dir=usr/src/games/chess
+license=LicenseRef-GNU-Chess-GPL
+module=gnuchess.wasm
+# Left out: the BSD Makefile, pathnames.h (the Regents' BSD license), uxdsp.c (the curses front end, which includes
+# pathnames.h and is not built) and Xchess/ (a separate X11 program under its own license). The build is nondsp.c
+# with -DCHESSTOOL, whose GetOpenings reads gnuchess.book from the working folder, so neither build finds a book.
+drop="Makefile pathnames.h uxdsp.c Xchess"
+# The chesstool interface predates XBoard: go does not leave force mode, set takes a position with lowercase pieces,
+# an unknown command is ignored in silence, and ShowResults prints nothing. The module speaks UCI through
+# helper/uci_xboard.c with UCI_XBOARD_EDIT: its guarded edits add XBoard's go, edit as set's alias with a case fold,
+# a refusal of sd, and the thinking lines of the build without CHESSTOOL. The gate adds the same go, edit and
+# thinking lines to both compared builds. The hash table stays off, as NewGame sets it, so its keys from libc rand()
+# never reach the search. Two reads of the engine's reach the search: the killer update reads GameList[-1] at the
+# root, which the gate reads as no move in both builds, since its native value is a pawn count that the layout puts
+# there; and a rook with 14 squares reads RMBLTY[14], the zero padding after the table in both builds' layouts.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_depth=depth
+xboard_edit=1
+gate=chesstool-xboard.patch
