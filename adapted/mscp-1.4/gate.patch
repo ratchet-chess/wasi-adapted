@@ -1,0 +1,48 @@
+--- a/mscp.c
++++ b/mscp.c
+@@ -78,7 +78,8 @@
+ static unsigned short history[64*64]; /* History-move heuristic counters */
+ 
+ static signed char undo_stack[6*1024], *undo_sp; /* Move undo administration */
+-static unsigned long hash_stack[1024]; /* History of hashes, for repetition */
++/* gate: 32-bit hash matching wasm32 and the engine's 32-bit Zobrist assumption */
++static unsigned int hash_stack[1024]; /* History of hashes, for repetition */
+ 
+ static int maxdepth = 4;                /* Maximum search depth */
+ 
+@@ -102,7 +103,8 @@
+ static struct move move_stack[1024], *move_sp; /* History of moves */
+ 
+ static int piece_square[12][64];        /* Position evaluation tables */
+-static unsigned long zobrist[12][64];   /* Hash-key construction */
++/* gate: 32-bit Zobrist table matching wasm32 ILP32 layout */
++static unsigned int zobrist[12][64];   /* Hash-key construction */
+ 
+ /*
+  *  CORE is the number of entries in the opening book or transposition table.
+@@ -317,9 +319,9 @@
+ 
+ /* Compute 32-bit Zobrist hash key. Normally 32 bits this is too small,
+    but for MSCP's small searches it is OK */
+-static unsigned long compute_hash(void)
++static unsigned int compute_hash(void)
+ {
+-        unsigned long hash = 0;
++        unsigned int hash = 0;
+         int sq;
+ 
+         for (sq=0; sq<64; sq++) {
+@@ -1875,10 +1877,11 @@
+ static void cmd_new(char *dummy)
+ {
+         setup_board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -");
+-        load_book("book.txt");
++        /* gate: run without book.txt and fix the wall-clock eval noise seed */
++        booksize = 0;
+         computer[0] = 0;
+         computer[1] = 1;
+-        rnd_seed = time(NULL);
++        rnd_seed = 1;
+ }
+ 
+ static void cmd_xboard(char *dummy)

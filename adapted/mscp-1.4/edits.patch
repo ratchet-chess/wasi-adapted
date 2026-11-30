@@ -1,0 +1,142 @@
+--- a/mscp.c
++++ b/mscp.c
+@@ -27,6 +27,34 @@
+ #include <string.h>
+ #include <time.h>
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++static int aborted;
++static int root_move;
++
++/*
++ * UCI over WASI: MSCP prints thinking lines as " nodes ply score move" with score in pawns; rewrite them to
++ * XBoard's "ply score time nodes pv" (centipawns, 100000 + N for mate) so the shim emits UCI info lines.
++ */
++static int xboard_line(const char *line, char *out, size_t size)
++{
++        unsigned long n;
++        int d;
++        double s;
++        char mv[32];
++
++        if (sscanf(line, " %lu %d %lf %31s", &n, &d, &s, mv) == 4) {
++                int cp = (int)(s >= 0.0 ? s * 100.0 + 0.5 : s * 100.0 - 0.5);
++                if (cp > 29000) cp = 100000 + (30001 - cp);
++                else if (cp < -29000) cp = -100000 - (30001 + cp);
++                snprintf(out, size, "%d %d 0 %lu %s", d, cp, n, mv);
++                return 1;
++        }
++        return 0;
++}
++#endif
++
+ typedef unsigned char byte;
+ #define INF 32000
+ #define MAX(a,b) ((a)>(b) ? (a) : (b))
+@@ -1230,6 +1258,10 @@
+         booksize = 0;
+ 
+         fp = fopen(filename, "r");
++#ifdef __wasi__
++        /* UCI over WASI: a module has no files, so run without an opening book */
++        if (!fp) return;
++#endif
+         if (!fp) {
+                 printf("no opening book: %s\n", filename);
+                 exit(EXIT_FAILURE);     /* no mercy */
+@@ -1507,6 +1539,12 @@
+ 
+         nodes++;
+ 
++#ifdef __wasi__
++        /* UCI over WASI: poll the shim periodically so stop and movetime end the search promptly */
++        if (root_move && (nodes & 1023) == 0 && uci_xboard_poll()) aborted = 1;
++        if (aborted) return 0;
++#endif
++
+         hash_stack[ply] = compute_hash();
+         best_score = evaluate();
+         if (best_score >= beta) {
+@@ -1565,6 +1603,12 @@
+ 
+         nodes++;
+ 
++#ifdef __wasi__
++        /* UCI over WASI: poll the shim periodically so stop and movetime end the search promptly */
++        if (root_move && (nodes & 1023) == 0 && uci_xboard_poll()) aborted = 1;
++        if (aborted) return 0;
++#endif
++
+         /* test for draw by repetition */
+         hash_stack[ply] = compute_hash();
+         for (i=ply-4; i>=board[LAST]; i-=2) {
+@@ -1683,6 +1727,11 @@
+         struct move     *m;
+ 
+         nodes = 0;
++#ifdef __wasi__
++        /* UCI over WASI: clear search-abort state before iterative deepening */
++        aborted = 0;
++        root_move = 0;
++#endif
+         compute_piece_square_tables();
+ 
+         generate_moves(0);
+@@ -1713,6 +1762,10 @@
+                                 score = -qsearch(-beta, -alpha);
+                         }
+                         unmake_move();
++#ifdef __wasi__
++                        /* UCI over WASI: stop the iteration on abort, keeping the last completed move */
++                        if (aborted) break;
++#endif
+                         if (score>=beta || (score<=alpha && m==move_stack)) {
+                                 alpha = -INF;
+                                 beta = +INF;
+@@ -1729,6 +1782,10 @@
+                                 alpha = score;
+                                 beta = score + 1;
+                                 move = m->move;
++#ifdef __wasi__
++                                /* UCI over WASI: once a legal move is chosen, poll may abort deeper search */
++                                root_move = move;
++#endif
+ 
+                                 tmp = *move_stack; /* swap with top of list */
+                                 *move_stack = *m;
+@@ -1737,6 +1794,10 @@
+                         m++; /* continue with next move */
+                 }
+ 
++#ifdef __wasi__
++                /* UCI over WASI: exit iterative deepening on abort */
++                if (aborted) break;
++#endif
+                 if (move_sp-move_stack <= 1) {
+                         break; /* just one move to play */
+                 }
+@@ -1928,6 +1989,10 @@
+  { "quit",      cmd_quit,       "leave chess program"                   },
+  { "xboard",    cmd_xboard,     "switch to xboard mode"                 },
+  { "fen",       cmd_fen,        "setup new position"                    },
++#ifdef __wasi__
++ /* UCI over WASI: alias setboard to fen so the XBoard shim can set any FEN position */
++ { "setboard",  cmd_fen,        "setup new position"                    },
++#endif
+  { NULL,        cmd_default,    "enter moves in algebraic notation"     },
+ };
+ 
+@@ -1958,6 +2023,11 @@
+         char name[128];
+         int move;
+ 
++#ifdef __wasi__
++        /* UCI over WASI: start the XBoard shim first, before any output */
++        uci_xboard_start(&(uci_xboard_engine){ "MSCP 1.4", "Marcel van Kervinck", UCI_XBOARD_SETBOARD, xboard_line });
++#endif
++
+         puts(startup_message);
+         signal(SIGINT, catch_sigint);
+ 

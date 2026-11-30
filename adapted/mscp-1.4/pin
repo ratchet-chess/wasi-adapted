@@ -1,0 +1,23 @@
+# MSCP 1.4 (Marcel's Simple Chess Program), by Marcel van Kervinck (2003-12-14).
+# README and mscp.c state the GNU General Public License, and COPYING is version 2.
+# Built from the release archive archived on the Wayback Machine from marcelk.net.
+url=https://web.archive.org/web/20110723202636id_/http://marcelk.net/mscp/download/mscp-1.4.tar.gz
+sha256=8a3c6e6d93dbdafc2b2acf1f77381db4f2483a59bcc474ce57b48ab08f1ccced
+dir=mscp-1.4
+license=GPL-2.0-or-later
+module=mscp.wasm
+# It speaks XBoard protocol version 1, with no bench and no setboard (only a custom `fen` command). The module
+# speaks UCI through the XBoard shim (helper/uci_xboard.c) with a guarded `setboard` alias. The native build is
+# driven over XBoard by tools/positions.ts --xboard over startpos move sequences, reading nodes from MSCP's
+# " nodes ply score move" thinking lines.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_nodes='(?:^|\n)([0-9]+)\s+[0-9]+\s+[+-][0-9]+\.[0-9]+\s+'
+# Three things outside the search differ between the native x86-64 build and the wasm32 module:
+# 1. load_book("book.txt") exits on a missing book file, and both the module and native positions runs have none;
+# 2. cmd_new seeds eval randomization noise from time(NULL);
+# 3. zobrist and hash_stack use unsigned long, which is 32 bits on wasm32 (as mscp.c's 32-bit Zobrist comment
+#    expects) and 64 bits on x86-64.
+# The gate fixes those three for the comparison; the kept module has edits.patch alone.
+gate=gate.patch

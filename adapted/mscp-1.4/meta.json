@@ -1,0 +1,96 @@
+{
+  "name": "MSCP",
+  "version": "1.4",
+  "historical": true,
+  "eval": "hce",
+  "date": "2003-12-14",
+  "year": 2003,
+  "originalAuthors": [
+    "Marcel van Kervinck"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from the mscp-1.4.tar.gz release archive preserved by the Wayback Machine from marcelk.net. README and mscp.c state the GNU General Public License, and COPYING holds version 2.",
+  "cpwPage": "MSCP",
+  "blurb": "MSCP 1.4 (Marcel's Simple Chess Program) is Marcel van Kervinck's December 2003 single-file C chess engine designed to be compact, clean, and complete in roughly two thousand lines of ANSI C. It uses a 64-square board with directional bitmask tables and incremental attack maps, searching with iterative deepening, aspiration windows, zero-window root re-searches, check extensions, a 2048-entry transposition table sharing memory with the opening book, a history heuristic, and a good-captures quiescence search. Its evaluation builds position-dependent piece-square tables before each search and adds pawn structure, open-file rook bonuses, and weighted square control. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build. The engine keeps its own XBoard command loop; the shim translates UCI into protocol 1 commands and rewrites MSCP's thinking lines into UCI info output, while periodic polling in search and qsearch aborts cleanly on stop or movetime. A guarded setboard alias delegates to MSCP's fen command so the module accepts arbitrary FEN positions, and missing book.txt is skipped rather than exiting. Compared natively over XBoard at depth 5 with a gate that runs both builds without book.txt, fixes the wall-clock eval noise seed, and uses 32-bit unsigned int for Zobrist hashes to match wasm32 ILP32.",
+  "features": [
+    {
+      "key": "8x8_Board",
+      "label": "8x8 Board",
+      "group": "Board",
+      "implementation": "A 64-square file-major byte array plus castling, en passant, and fifty-move metadata, with byte-sized direction masks for sliding and leaping moves."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Root iterative deepening up to maxdepth (capped at 8 plies), re-sorting non-best root moves by subtree node count after each iteration."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A 33-centipawn window around the previous iteration's score at the root, widening to full bounds on fail-low or fail-high."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "Zero-Window Root Search",
+      "group": "Search",
+      "implementation": "After finding a root best move, subsequent root moves search a null window [alpha, alpha+1] and re-search with open bounds on fail-high."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Check Extensions",
+      "group": "Search",
+      "implementation": "Extends search depth by one ply whenever the side to move is in check."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Generates and sorts captures passing a static prescore threshold (victim value minus attacker penalty if defended)."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "A 64x64 from-to history table incremented by depth squared on best moves and right-shifted when exceeding 511."
+    },
+    {
+      "key": "Move_Ordering",
+      "label": "Prescore Move Sorting",
+      "group": "Ordering",
+      "implementation": "Sorts moves deterministically with qsort using packed prescores combining hash move, capture gain, defended-square penalty, and history."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A 2048-entry table indexed by 32-bit Zobrist hash that shares a union with the opening book."
+    },
+    {
+      "key": "Zobrist_Hashing",
+      "label": "Zobrist Hashing",
+      "group": "Tables",
+      "implementation": "32-bit Zobrist keys built from a Park-Miller LCG and stored in a ply history stack for threefold repetition detection."
+    },
+    {
+      "key": "Piece-Square_Tables",
+      "label": "Dynamic Piece-Square Tables",
+      "group": "Evaluation",
+      "implementation": "Recomputes material and piece-square tables before each root search using enemy king Manhattan distance, pawn files, and center tables."
+    },
+    {
+      "key": "Pawn_Structure",
+      "label": "Pawn Structure",
+      "group": "Evaluation",
+      "implementation": "Penalizes doubled pawns and missing neighboring or opposing file pawns, and gives open and half-open file bonuses to rooks."
+    },
+    {
+      "key": "Square_Control",
+      "label": "Square Control",
+      "group": "Evaluation",
+      "implementation": "Compares white and black attack counts on each square and sums weighted control bonuses favoring the center and enemy half."
+    }
+  ]
+}
