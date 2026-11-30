@@ -1,0 +1,89 @@
+{
+  "name": "Viper",
+  "version": "0.1",
+  "historical": true,
+  "eval": "hce",
+  "date": "2006-05-23",
+  "year": 2006,
+  "originalAuthors": [
+    "Tord Romstad"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "Viper",
+  "blurb": "Viper 0.1 is the May 2006 didactic UCI chess engine in C++ by Tord Romstad, a simplified derivative of Glaurung written to demonstrate parallel SMP search with the Young Brothers Wait Concept. It uses a 0x88 board with doubly-linked piece lists and attack tables, and searches by PVS with null-move pruning, internal iterative deepening, late move reductions guided by move success/failure statistics, fractional extensions, and quiescence search with first-ply quiet checks. Its tapered evaluation blends opening and endgame scores with a pawn hash table, piece mobility, king safety, and specialized endgame evaluators. Adapted to UCI over WASI as a single-threaded module on the C poll helper.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: SMP is disabled under __wasi__, so the search runs on one thread and its periodic input check polls through uci_poll while the UCI loop reads lines through uci_getline_lf. The native build compiles with SMP enabled and is compared at Number of threads=1. Because viper.h defines int32 and uint32 as long (64 bits on x86-64 versus 32 bits on wasm32), hashentry_t is 24 bytes natively and 16 bytes in the module, halving the native transposition table size; root.cpp also sorts root moves with qsort comparators that return 1 on ties, which glibc and musl order differently. The comparison uses a gate patch for both.",
+  "features": [
+    {
+      "key": "0x88",
+      "label": "0x88 Board & Piece Lists",
+      "group": "Board",
+      "implementation": "A 0x88 board embedded in a 256-byte array with doubly-linked piece lists and square-difference attack tables."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "PVS with null-window scouts after the first move under iterative deepening and MultiPV support."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Static R = 3 null-move pruning skipped in check, pawn endgames, and low-material positions."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "Searches two plies shallower when no PV or hash move is available at PV nodes above depth 3 or non-PV nodes above depth 6."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "History-Gated LMR",
+      "group": "Search",
+      "implementation": "Reduces late non-tactical moves (from the fourth legal move) by one ply when their cutoff-to-failure ratio is not above 2:1."
+    },
+    {
+      "key": "Extensions#FractionalExtensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Fractional ply units (PLY = 60) extending checks by a full ply and mate threats or 7th-rank pawn pushes by 3/4 ply, capped at one ply."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence & Quiet Checks",
+      "group": "Search",
+      "implementation": "SEE-filtered captures and promotions plus SEE-non-negative quiet checks at the first quiescence ply."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "Static exchange evaluation orders captures and queen promotions and prunes losing captures in quiescence."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "Orders PV/hash move, winning captures, two killers from the current and grandparent plies, and a from-to history table."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Four-entry buckets with generation-and-depth replacement storing score, depth, bound type, move, and mate-threat flag."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "65,536-entry pawn structure table caching isolated, doubled, backward, and passed pawn scores and open files."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Evaluation",
+      "group": "Evaluation",
+      "implementation": "Blends middlegame and endgame material, piece-square, mobility, passed pawn, king safety, and specialized endgame scores."
+    }
+  ]
+}

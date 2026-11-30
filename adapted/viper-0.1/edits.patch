@@ -1,0 +1,112 @@
+--- a/viper.h
++++ b/viper.h
+@@ -2,7 +2,10 @@
+ #define VIPER_H_INCLUDED
+ 
+ // Comment out the following line for a single-threaded executable:
++#ifndef __wasi__
++/* UCI over WASI: a single-threaded WASI module disables SMP */
+ #define SMP
++#endif
+ 
+ #if defined(SMP)
+ const int MaxNumOfThreads = 4;
+@@ -18,8 +21,11 @@
+ #ifndef _MSC_VER
+ #  include <unistd.h>
+ #  include <sys/time.h>
++#ifndef __wasi__
++/* UCI over WASI: no signals or pthreads in a single-threaded WASI module */
+ #  include <signal.h>
+ #  include <pthread.h>
++#endif
+ #else
+ #  include <windows.h>
+ #  define inline __inline
+--- a/io.cpp
++++ b/io.cpp
+@@ -1,4 +1,7 @@
+ #include "viper.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ char *move2str(move_t move, char *str) {
+   char letters[BK+2] = " pnbrqk  pnbrqk";
+@@ -218,26 +221,48 @@
+   
+ int Bioskey(void);
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: poll stdin through the helper instead of select() on fd 0.
++ * think() sets RSI->infinite for depth, node, and exact_time limits without a clock,
++ * so the search is unbounded only when it has no limit or is pondering.
++ */
++void check_for_input(void)
++{
++  int unbounded = (RSI->infinite && !RSI->depth_limit && !RSI->node_limit && !RSI->exact_time)
++                  || RSI->thinking_status == PONDERING;
++  int heard = uci_poll(unbounded);
++  if (heard & UCI_QUIT) {
++    RSI->thinking_status = ABORTED;
++    EngineShouldQuit = true;
++  }
++  if (heard & UCI_STOP)
++    RSI->thinking_status = ABORTED;
++  if (heard & UCI_PONDERHIT)
++    ponderhit();
++}
++#else
+ void check_for_input(void)
+ {
+   int             data;
+   char            input[256];
+   
+   data = Bioskey();
+   if (data) {
+     if (fgets(input, 255, stdin) == NULL)
+       strcpy(input, "quit\n");
+     if (strncasecmp(input, "quit", 4) == 0) {
+       RSI->thinking_status = ABORTED;
+       EngineShouldQuit = true;
+     }
+     else if (strncasecmp(input, "stop", 4) == 0) 
+       RSI->thinking_status = ABORTED;
+     else if (strncasecmp(input, "ponderhit", 9) == 0) 
+       ponderhit();
+   }
+ }
++#endif
+ 
+ /*
+   From Beowulf, from Olithink
+ */
+--- a/uci.cpp
++++ b/uci.cpp
+@@ -1,4 +1,7 @@
+ #include "viper.h"
++#ifdef __wasi__
++#include "uci_wasi.h"
++#endif
+ 
+ static position_t RootPosition[1];
+ 
+@@ -140,7 +143,17 @@
+ static char Command[4096];
+ 
+ static void uci_wait_for_command(void) {
++#ifdef __wasi__
++  /* UCI over WASI: the poll helper owns stdin; keep '\n' for the fgets-style parser */
++  const char *line = uci_getline_lf();
++  if(line == NULL) strcpy(Command, "quit\n");
++  else {
++    strncpy(Command, line, sizeof(Command) - 1);
++    Command[sizeof(Command) - 1] = '\0';
++  }
++#else
+   if(fgets(Command, 4096, stdin) == NULL) strcpy(Command, "quit\n");
++#endif
+   uci_handle_command(Command); 
+ }
+ 

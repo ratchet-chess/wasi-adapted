@@ -1,0 +1,18 @@
+# Viper 0.1, by Tord Romstad (2006-05-23). A simplified, didactic SMP version of Glaurung written to demonstrate
+# parallel search using Young Brothers Wait Concept. Copying.txt is the GNU General Public License, version 2 (the
+# source files carry no license headers; mersenne.cpp is 3-clause BSD). No public git repo holds the release; this
+# is the Wayback Machine's archive of viper01-src.tar.gz from glaurungchess.com.
+url=https://web.archive.org/web/20120207021020id_/http://www.glaurungchess.com/viper/viper01-src.tar.gz
+sha256=41a21caaff8a63fe8a525fe98d42854b3126814817ffbc045801d404ee39b5e2
+dir=src
+license=GPL-2.0-or-later
+module=viper.wasm
+# Native builds with SMP enabled (defaulting to 2 threads); compare single-threaded against the WASI module.
+compare=positions
+go="depth 8"
+options="Number of threads=1"
+# viper.h defines int32 and uint32 as long, which is 64 bits on x86-64 (making hashentry_t 24 bytes and halving the
+# transposition table size) and 32 bits on wasm32 and 32-bit targets of its day. root.cpp also sorts root moves with
+# qsort comparators (key1, key2) that return 1 on ties, so glibc and musl qsort order tied root moves differently.
+# The gate fixes int32/uint32 to int and gives key1/key2 a strict total order by move for the comparison only.
+gate=ilp32-stable-sort.patch
