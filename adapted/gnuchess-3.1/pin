@@ -1,0 +1,20 @@
+# GNU Chess 3.1, by Stuart Cracraft, John Stanback, and Hans Eric Sandström (June 1990). Winner of the C-Language
+# Division at UPCCC 1992 (7.5/8) and UPCCC 1993 (6.5/8). DOCUMENTATION/COPYING holds the 1986-1987 GNU Chess General
+# Public License (copyleft, requiring Corresponding Source in Section 3); copied verbatim to LICENSE because
+# tools/package.ts only searches root and doc/.
+url=https://www.ibiblio.org/pub/historic-linux/ftp-archives/tsx-11.mit.edu/Oct-07-1996/sources/usr.games/gnuchess-3.1.tar.gz
+sha256=9b9d4b9322cbfe9050c818e1f2eff08973f68ff1d10c836533ed3ec07ce328b3
+dir=.
+license=LicenseRef-GNU-Chess-GPL
+module=gnuchess.wasm
+# Built from the Makefile's gnuchessr target (nondsp.c with -DCHESSTOOL). The 1990 chesstool interface predates XBoard:
+# `go` does not leave force mode, `new` clears flag.post, ShowResults writes to stderr, and NewGame() draws 4 extra
+# urand() calls per entry when sizeof(long) > 4. The module speaks UCI through helper/uci_xboard.c with UCI_XBOARD_EDIT,
+# leaving force mode on `go`, preserving flag.post across `new`, and sending ShowResults to stdout. The gate applies the
+# same XBoard I/O glue and 32-bit Zobrist key initialization to both builds for comparison.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_depth=depth
+xboard_edit=1
+gate=xboard-ilp32.patch

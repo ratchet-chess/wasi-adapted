@@ -1,0 +1,353 @@
+--- a/gnuchess.c	1990-06-09 09:00:58.000000000 -0500
++++ b/gnuchess.c	2026-11-29 20:32:34.515302940 -0600
+@@ -33,6 +33,13 @@
+ #include <time.h>
+ #define RWA_ACC "r+b"
+ #define WA_ACC "w+b"
++#elif defined(__wasi__)
++/* UCI over WASI: use standard headers so time() matches 64-bit time_t instead of hand-rolled long int time() */
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#define RWA_ACC "r+"
++#define WA_ACC "w+"
+ #else
+ #define RWA_ACC "r+"
+ #define WA_ACC "w+"
+@@ -41,6 +48,7 @@
+ #include <sys/times.h>
+ #endif /* MSDOS */
+ 
++#ifndef __wasi__
+ /* <stdlib.h> */
+ extern int abs (int);
+ extern int atoi (const char *);
+@@ -48,6 +56,7 @@
+ extern long int time (long int *);
+ /* <string.h> */
+ extern void *memset (void *, int, size_t);
++#endif
+ 
+ #define valueP 100
+ #define valueN 350
+@@ -467,6 +476,11 @@
+   short int ahead = true, hash = true;
+   char *xwin = 0;
+ 
++#ifdef __wasi__
++  /* UCI over WASI: take stdin and stdout for the XBoard shim (protocol 1 with edit setup) */
++  uci_xboard_start (&(uci_xboard_engine){ "GNU Chess 3.1", "Stuart Cracraft, John Stanback, Hans Eric Sandstrom", UCI_XBOARD_EDIT, xboard_line });
++#endif
++
+   while (argc > 1 && ((argv[1][0] == '-') || (argv[1][0] == '+')))
+     {
+       switch (argv[1][1])
+@@ -649,7 +663,12 @@
+   else if (Level == 0)
+     SelectLevel ();
+   InitializeStats ();
++#ifdef __wasi__
++  /* UCI over WASI: time_t is 64-bit on wasm32-wasip1, so pass NULL rather than (long *) 0 */
++  time0 = (long) time (NULL);
++#else
+   time0 = time ((long *) 0);
++#endif
+   ElapsedTime (1);
+   UpdateDisplay (0, 0, 1, 0);
+ }
+@@ -987,7 +1006,12 @@
+   unsigned r, r0;
+   struct BookEntry *p;
+ 
++#ifdef __wasi__
++  /* UCI over WASI: time_t is 64-bit on wasm32-wasip1, so pass NULL rather than (long *) 0 */
++  srand ((unsigned int) time (NULL));
++#else
+   srand ((unsigned int) time ((long *) 0));
++#endif
+   r0 = m = 0;
+   p = Book;
+   while (p != NULL)
+--- a/gnuchess.h	1990-06-09 09:00:56.000000000 -0500
++++ b/gnuchess.h	2026-11-29 20:32:30.908649665 -0600
+@@ -30,7 +30,13 @@
+ #define SEEK_SET 0
+ #define SEEK_END 2
+ 
+-#if !defined(__STDC__) || !defined(MSDOS)
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int xboard_line (const char *line, char *out, size_t size);
++#endif
++
++#if (!defined(__STDC__) || !defined(MSDOS)) && !defined(__wasi__)
+ #define const
+ #endif
+ 
+--- a/nondsp.c	1990-06-09 09:00:59.000000000 -0500
++++ b/nondsp.c	2026-11-29 20:34:03.748411434 -0600
+@@ -30,6 +30,12 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
++#elif defined(__wasi__)
++/* UCI over WASI: standard headers in place of sys/file.h and sys/ioctl.h */
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++void TerminateSearch (int), Die (int);
+ #else
+ #include <sys/param.h>
+ #include <sys/types.h>
+@@ -58,7 +64,12 @@
+ {
+   mycnt1 = mycnt2 = 0;
+ #ifdef CHESSTOOL
++#ifdef __wasi__
++  /* UCI over WASI: wasi-libc does not provide BSD setlinebuf() */
++  setvbuf (stdout, NULL, _IOLBF, BUFSIZ);
++#else
+   setlinebuf (stdout);
++#endif
+   /* setvbuf(stdout,NULL,_IOLBF,BUFSIZ); */
+   printf ("Chess\n");
+   if (Level == 0 && !TCflag)
+@@ -69,7 +80,10 @@
+ void
+ ExitChess (void)
+ {
++#ifndef __wasi__
++  /* UCI over WASI: module has no filesystem for chess.lst */
+   ListGame ();
++#endif
+   exit (0);
+ }
+ 
+@@ -348,10 +362,20 @@
+ 
+   NewGame ();
+ 
++#ifdef __wasi__
++  /* UCI over WASI: wasi-libc has no gets() */
++  if (!fgets (s, sizeof (s), stdin)) s[0] = '\0';
++#else
+   gets (s);			/* skip "setup" command */
++#endif
+   for (r = 7; r >= 0; r--)
+     {
++#ifdef __wasi__
++      if (!fgets (s, sizeof (s), stdin)) s[0] = '\0';
++      s[strcspn (s, "\r\n")] = '\0';
++#else
+       gets (s);
++#endif
+       for (c = 0; c <= 7; c++)
+ 	{
+ 	  ch = s[c];
+@@ -390,6 +414,28 @@
+ #endif /* MSDOS */
+ }
+ 
++#ifdef __wasi__
++/* UCI over WASI: send ShowResults thinking lines to stdout so uci_xboard reads them */
++void
++ShowResults (short int score, short unsigned int *bstline, char ch)
++{
++  register int i;
++  if (flag.post)
++    {
++      printf ("%2d%c %6d %4ld %8ld  ", Sdepth, ch, score, et, NodeCnt);
++      for (i = 1; bstline[i] > 0; i++)
++	{
++	  if ((i > 1) && (i % 8 == 1))
++	    printf ("\n                          ");
++	  algbr ((short) (bstline[i] >> 8), (short) (bstline[i] & 0xFF), false);
++	  printf ("%5s ", mvstr[0]);
++	}
++      printf ("\n");
++    }
++}
++#define ShowResults ShowResults_orig
++static
++#endif
+ void
+ ShowResults (short int score, short unsigned int *bstline, char ch)
+ {
+@@ -430,17 +476,24 @@
+   if (root->flags & draw)
+     {
+       printz ("Draw\n");
++#ifndef __wasi__
++      /* UCI over WASI: keep the module alive for subsequent UCI commands */
+       ExitChess ();
++#endif
+     }
+   if (root->score == -9999)
+     {
+       printz ("%s\n", ColorStr[opponent]);
++#ifndef __wasi__
+       ExitChess ();
++#endif
+     }
+   if (root->score == 9998)
+     {
+       printz ("%s\n", ColorStr[computer]);
++#ifndef __wasi__
+       ExitChess ();
++#endif
+     }
+   if (flag.post)
+     {
+@@ -478,6 +531,22 @@
+ */
+ 
+ {
++#ifdef __wasi__
++  /* UCI over WASI: poll the shim during search for stop or movetime expiry in place of FIONREAD */
++  static long next_poll = 0;
++  if (iop == 1)
++    next_poll = 0;
++  else if (Sdepth > 1 && NodeCnt >= next_poll)
++    {
++      next_poll = NodeCnt + 1024;
++      if (uci_xboard_poll ())
++	{
++	  flag.timeout = true;
++	  flag.bothsides = false;
++	}
++    }
++  et = (long) time (NULL) - time0;
++#else
+   if (ahead)
+     {
+ #ifndef MSDOS  
+@@ -493,6 +562,7 @@
+ 	}
+     }
+   et = time ((long *) 0) - time0;
++#endif
+   if (et < 0)
+     et = 0;
+   ETnodes += 50;
+@@ -503,7 +573,11 @@
+       et0 = et;
+       if (iop == 1)
+ 	{
++#ifdef __wasi__
++	  time0 = (long) time (NULL);
++#else
+ 	  time0 = time ((long *) 0);
++#endif
+ 	  et0 = 0;
+ 	}
+       if (et > 0)
+@@ -799,6 +873,10 @@
+ void
+ SelectLevel (void)
+ {
++#ifdef __wasi__
++  /* UCI over WASI: reset depth cap on a new time control so timed searches after go depth are uncapped */
++  MaxSearchDepth = 29;
++#endif
+   printz ("Enter #moves #minutes: ");
+   scanz ("%hd %hd", &TCmoves, &TCminutes);
+   printz ("Operator time= ");
+@@ -812,6 +890,11 @@
+ {
+   printz ("depth= ");
+   scanz ("%hd", &MaxSearchDepth);
++#ifdef __wasi__
++  /* UCI over WASI: clamp depth limit to maxdepth - 1 (the shim sends 99 for unbounded searches) */
++  if (MaxSearchDepth >= maxdepth)
++    MaxSearchDepth = maxdepth - 1;
++#endif
+ }
+ 
+ void
+@@ -869,7 +952,11 @@
+   if (hint > 0 && !flag.easy && Book == NULL)
+     {
+       fflush (stdout);
++#ifdef __wasi__
++      time0 = (long) time (NULL);
++#else
+       time0 = time ((long *) 0);
++#endif
+       algbr ((short) hint >> 8, (short) hint & 0xFF, false);
+       strcpy (s, mvstr[0]);
+       tmp = epsquare;
+@@ -883,7 +970,11 @@
+ 	  if (Sdepth > 0)
+ 	    Sdepth--;
+ 	}
++#ifdef __wasi__
++      ft = (long) time (NULL) - time0;
++#else
+       ft = time ((long *) 0) - time0;
++#endif
+       epsquare = tmp;
+     }
+   ahead = 0;
+@@ -894,6 +985,27 @@
+       if (i == EOF || s[0] == 0)
+ 	ExitChess ();
+       player = opponent;
++#ifdef __wasi__
++      /* UCI over WASI: XBoard go leaves force mode and plays the side to move; new preserves flag.post */
++      if (strcmp (s, "go") == 0)
++	{
++	  ok = true;
++	  if (flag.force)
++	    {
++	      flag.force = false;
++	      computer = opponent;
++	      opponent = otherside[computer];
++	    }
++	  continue;
++	}
++      if (strcmp (s, "new") == 0)
++	{
++	  short saved_post = flag.post;
++	  NewGame ();
++	  flag.post = saved_post;
++	  continue;
++	}
++#endif
+       if (strcmp (s, "bd") == 0)
+ 	{
+ 	  ClrScreen ();
+@@ -1025,3 +1137,33 @@
+   signal (SIGQUIT, TerminateSearch);
+ #endif /* MSDOS */  
+ }
++
++#ifdef __wasi__
++/*
++ * UCI over WASI: ShowResults prints thinking lines with time in seconds, mate scores near +/-9999,
++ * and +/-/& markers for intermediate/fail lines. Keep completed iteration lines ('.'), convert time
++ * to centiseconds and mate scores to +/-100000+N, and drop intermediate lines.
++ */
++int
++xboard_line (const char *line, char *out, size_t size)
++{
++  int d, score, n = 0;
++  long sec, nodes;
++  char c;
++
++  if (sscanf (line, " %d%c ", &d, &c) == 2 && (c == '+' || c == '-' || c == '&'))
++    return -1;
++  if (sscanf (line, " %d. %d %ld %ld%n", &d, &score, &sec, &nodes, &n) == 4 && n > 0)
++    {
++      int xscore = score;
++      if (score > 9000)
++	xscore = 100000 + (9999 - score + 1) / 2;
++      else if (score < -9000)
++	xscore = -100000 - (9999 + score + 1) / 2;
++      snprintf (out, size, "%d %d %ld %ld%s", d, xscore, sec * 100, nodes, line + n);
++      return 1;
++    }
++  return 0;
++}
++#endif
++

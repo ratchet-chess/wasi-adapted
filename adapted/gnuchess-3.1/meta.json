@@ -1,0 +1,94 @@
+{
+  "name": "GNU Chess",
+  "version": "3.1",
+  "historical": true,
+  "eval": "hce",
+  "date": "1990-06-09",
+  "year": 1990,
+  "originalAuthors": [
+    "Stuart Cracraft",
+    "John Stanback",
+    "Hans Eric Sandström"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from the historic tsx-11.mit.edu Linux archive of gnuchess-3.1.tar.gz on ibiblio.org. DOCUMENTATION/COPYING holds the 1986-1987 GNU Chess General Public License (copyleft, requiring Corresponding Source in Section 3), copied verbatim to LICENSE.",
+  "cpwPage": "GNU_Chess",
+  "blurb": "GNU Chess 3.1 is the June 1990 ANSI C release of the Free Software Foundation's classic chess program, combining John Stanback's search and evaluation with Hans Eric Sandström's precomputed table-driven move generator. It won the C-Language Division at the QMW Uniform-Platform Computer Chess Championship in both 1992 (7½/8) and 1993 (6½/8). It searches with iterative deepening, aspiration windows, check/recapture/pawn-threat/mate-threat extensions, capture quiescence, four killer slots, history ordering, and a 64K-per-side transposition table, paired with stage-weighted positional evaluation. Adapted to UCI over WASI through the XBoard shim.",
+  "results": [
+    {
+      "where": "UPCCC 1992, London (C-Language Division)",
+      "result": "1st (7½/8)",
+      "date": "1992-08",
+      "kind": "tournament"
+    },
+    {
+      "where": "UPCCC 1993, London (C-Language Division)",
+      "result": "1st (6½/8)",
+      "date": "1993-08",
+      "kind": "tournament"
+    }
+  ],
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of the Makefile's gnuchessr target (nondsp.c with -DCHESSTOOL and -DHASHFILE for the portable LCG urand). Because GNU Chess 3.1 predates XBoard, guarded edits adapt its chesstool loop to XBoard protocol 1 behind helper/uci_xboard.c with UCI_XBOARD_EDIT: leaving force mode on go, preserving flag.post across new, sending ShowResults to stdout with centisecond/mate rewriting, keeping the process alive after mate or draw, skipping chess.lst file writes, using 64-bit time_t headers, and polling uci_xboard_poll() in ElapsedTime. The comparison applies a gate with the same XBoard go/post/stdout I/O glue and 32-bit Zobrist key initialization (matching 1990 32-bit platforms and wasm32) to both builds. No opening book or persistent hash file.",
+  "features": [
+    {
+      "key": "Table-driven_Move_Generation",
+      "label": "Table-Driven Movegen",
+      "group": "Board",
+      "implementation": "Hans Eric Sandström's nextpos and nextdir 8x64x64 precomputed ray tables over an 8x8 board with piece lists."
+    },
+    {
+      "key": "Attack_and_Defend_Maps",
+      "label": "Attack Tables",
+      "group": "Board",
+      "implementation": "Per-square attack bitfields (atak[2][64]) tracking attacker counts and lowest-value attacker for evaluation and quiescence."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Iterative alpha-beta search carrying the principal variation into killer slot zero between iterations."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "90-centipawn aspiration window around the previous score and running Zscore average, re-searching on fail."
+    },
+    {
+      "key": "Extensions",
+      "label": "Tactical Extensions",
+      "group": "Search",
+      "implementation": "Check, recapture, pawn-threat, parry (multiple hanging pieces), and consecutive-check mate-threat extensions up to 11 plies past nominal depth."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Capture Quiescence",
+      "group": "Search",
+      "implementation": "Horizon search of captures, promotions, and tactical extensions with futility cutoff when static score plus move value falls below alpha."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Four Killer Slots",
+      "group": "Ordering",
+      "implementation": "PV/mate killer (killr0), two beta-cutoff killers (killr1, killr2), and a non-beta best-move killer (killr3) per ply."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "8K side-from-to history table incremented by 2*depth for move ordering."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Two-side 65,536-entry transposition table with 6-slot linear rehash probing and a 256-slot repetition hash table."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Stage-Weighted Eval",
+      "group": "Evaluation",
+      "implementation": "Material-stage weights (stage, stage2) blend opening/endgame king tables, pawn shields, passed pawns, pins, X-rays, and king-safety threats."
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+--- a/gnuchess.c	1990-06-09 09:00:58.000000000 -0500
++++ b/gnuchess.c	2026-11-29 20:33:46.871772345 -0600
+@@ -628,7 +628,8 @@
+ 	  hashcode[c][p][l].key += (((unsigned long) urand ()) << 16);
+ 	  hashcode[c][p][l].bd = (((unsigned long) urand ()));
+ 	  hashcode[c][p][l].bd += (((unsigned long) urand ()) << 16);
+-	  if (sizeof(long) > 4)
++	  /* gate: keep 32-bit Zobrist keys on LP64 hosts to match 32-bit targets */
++	  if (0 && sizeof(long) > 4)
+ 	    {
+ 	      hashcode[c][p][l].key += (((unsigned long) urand ()) << 32);
+ 	      hashcode[c][p][l].key += (((unsigned long) urand ()) << 48);
+--- a/nondsp.c	1990-06-09 09:00:59.000000000 -0500
++++ b/nondsp.c	2026-11-29 20:33:48.581769249 -0600
+@@ -396,15 +396,15 @@
+   register int i;
+   if (flag.post)
+     {
+-      fprintf (stderr, "%2d%c %6d %4ld %8ld  ", Sdepth, ch, score, et, NodeCnt);
++      printf ("%2d%c %6d %4ld %8ld  ", Sdepth, ch, score, et, NodeCnt);
+       for (i = 1; bstline[i] > 0; i++)
+ 	{
+ 	  if ((i > 1) && (i % 8 == 1))
+-	    fprintf (stderr, "\n                          ");
++	    printf ("\n                          ");
+ 	  algbr ((short) (bstline[i] >> 8), (short) (bstline[i] & 0xFF), false);
+-	  fprintf (stderr, "%5s ", mvstr[0]);
++	  printf ("%5s ", mvstr[0]);
+ 	}
+-      fprintf (stderr, "\n");
++      printf ("\n");
+     }
+ }
+ 
+@@ -909,7 +909,15 @@
+       else if (strcmp (s, "setup") == 0)
+ 	SetupBoard ();
+       else if (strcmp (s, "go") == 0)
+-	ok = true;
++	{
++	  ok = true;
++	  if (flag.force)
++	    {
++	      flag.force = false;
++	      computer = opponent;
++	      opponent = otherside[computer];
++	    }
++	}
+       else if (strcmp (s, "help") == 0)
+ 	help ();
+       else if (strcmp (s, "force") == 0)
+@@ -917,7 +925,11 @@
+       else if (strcmp (s, "book") == 0)
+ 	Book = NULL;
+       else if (strcmp (s, "new") == 0)
+-	NewGame ();
++	{
++	  short saved_post = flag.post;
++	  NewGame ();
++	  flag.post = saved_post;
++	}
+       else if (strcmp (s, "list") == 0)
+ 	ListGame ();
+       else if (strcmp (s, "level") == 0 || strcmp (s, "clock") == 0)
