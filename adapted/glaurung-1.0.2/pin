@@ -1,0 +1,16 @@
+# Glaurung 1.0.2, by Tord Romstad (2006-01-23). No git repo holds it; this is the author's own source archive
+# glaurung102-src.tar.gz from glaurungchess.com, as the Wayback Machine kept it. Its Readme.txt says the source code
+# is delivered under the GNU Public License, and its Copying.txt is version 2 of that license.
+url=https://web.archive.org/web/20060506122208id_/http://www.glaurungchess.com:80/glaurung102-src.tar.gz
+sha256=c8f1e4cb5936acb1e4cbc69374b59d77ab6728bac7bf4d2255f69c8673883245
+dir=src
+license=GPL-2.0-only
+module=glaurung.wasm
+# It has no bench, so the builds are compared over a position file.
+compare=positions
+go="depth 8"
+# Natively it reads kpk.bin from the working directory, prints a once-a-second info line whose node count depends on
+# the clock, and sorts its root moves with qsort and keys that never call two moves equal, so their order depends on
+# the C library. The gate embeds kpk.bin in the native build too, drops that line, and sorts root moves by insertion
+# in both builds.
+gate=kpk-info-sort.patch

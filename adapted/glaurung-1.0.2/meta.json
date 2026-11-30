@@ -1,0 +1,108 @@
+{
+  "name": "Glaurung",
+  "version": "1.0.2",
+  "historical": true,
+  "eval": "hce",
+  "date": "2006-01-23",
+  "year": 2006,
+  "originalAuthors": [
+    "Tord Romstad"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Tord Romstad's own source archive glaurung102-src.tar.gz from glaurungchess.com, as preserved by the Wayback Machine. Its Readme.txt delivers the source code under the GNU Public License, and its Copying.txt holds version 2 of that license.",
+  "cpwPage": "Glaurung",
+  "blurb": "Glaurung 1.0.2 is the January 2006 C release of Tord Romstad's UCI chess engine, expanding the Mainz 2005 design into the 1.0 series that later gave rise to Glaurung 2 and Stockfish. On a 16x16 mailbox board with vector attack tables and linked piece lists, it adds static null-move pruning (reverse futility), a 4 MB static evaluation cache, internal iterative deepening, MultiPV, and configurable evaluation weights to its PVS, null-move, late-move reductions, futility pruning, fractional extensions, king-safety evaluation, and KPK bitbase. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "fidelityNotes": "Plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its select and fgets poll reads through the helper. The KPK bitbase from kpk.bin is compiled in, since a module has no files, and the engine's 32-bit typedefs, which are longs, keep the 64-bit width they have on 64-bit Linux so transposition table entry sizing matches native. The comparison's gate embeds kpk.bin in the native build too, drops a once-a-second info line whose node count depends on the clock, and sorts root moves by insertion in place of the C library's qsort. The released module keeps the engine's qsort, so root tie order follows wasi-libc. No opening book or learning file; Hash keeps its 1024 MB maximum.",
+  "features": [
+    {
+      "key": "Vector_Attacks",
+      "label": "16x16 Board & Vector Attacks",
+      "group": "Board",
+      "implementation": "A 16x16 mailbox board with an attack table indexed by the difference of two squares."
+    },
+    {
+      "key": "Piece-Lists",
+      "label": "Piece Lists",
+      "group": "Board",
+      "implementation": "A doubly linked list of squares for each piece type."
+    },
+    {
+      "key": "Chess960",
+      "label": "Chess960",
+      "group": "Board",
+      "implementation": "Full Chess960 castling support via the UCI_Chess960 option."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Iterative deepening principal variation search with MultiPV support."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move & Verification",
+      "group": "Search",
+      "implementation": "Adaptive R = 2 or 3 null move gated on static eval, with endgame verification search and threat tracking."
+    },
+    {
+      "key": "Reverse_Futility_Pruning",
+      "label": "Static Null Move Pruning",
+      "group": "Search",
+      "implementation": "Prunes near-leaf nodes whose static eval exceeds beta by a depth-scaled margin when global SEE shows no tactical threat."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reduces late non-capture, non-killer moves from the fourth legal move by one ply, re-searching on fail-high or danger signals."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Prunes quiet moves in the last two plies using margins scaled by remaining material."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "Runs a reduced search when no hash or PV move is available at PV nodes or deep cut nodes."
+    },
+    {
+      "key": "Extensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Fractional extensions for checks, single replies, mate threats, pawn pushes, and pawn-endgame entries."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "Static exchange evaluation with X-ray attackers filters captures, quiescence checks, and static null-move pruning."
+    },
+    {
+      "key": "Mate_Killers",
+      "label": "Mate Killer, Killers & History",
+      "group": "Ordering",
+      "implementation": "Orders moves by PV/hash move, captures, a mate killer, two regular killers, and a history table."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Four-entry buckets replaced by search generation and depth."
+    },
+    {
+      "key": "Evaluation_Hash_Table",
+      "label": "Eval & Pawn Hash Tables",
+      "group": "Tables",
+      "implementation": "Dedicated hash caches for full static evaluations (4 MB default) and pawn structure with central-pawn classification."
+    },
+    {
+      "key": "Endgame_Bitbases",
+      "label": "KPK Bitbase & King Safety",
+      "group": "Evaluation",
+      "implementation": "Compiled-in KPK bitbase alongside attack-pattern king safety, space, development, and mobility weights."
+    }
+  ]
+}

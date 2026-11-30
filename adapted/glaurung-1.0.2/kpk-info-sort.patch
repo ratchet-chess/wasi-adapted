@@ -1,0 +1,69 @@
+--- a/init.c
++++ b/init.c
+@@ -1,5 +1,12 @@
+ #include "glaurung.h"
+ 
++/* The comparison's gate: the native build reads the bitbase compiled in, as
++   the module does, so it runs in any folder and not only beside kpk.bin */
++extern uint8 KPK_bitbase[24576];
++static const uint8 GateKPK[24576] = {
++#embed "kpk.bin"
++};
++
+ static void init_tables(void) {
+   int i;
+   for(i=0; i<128; i++) {
+@@ -57,7 +64,7 @@
+   init_pawn_hash_table();
+   init_safety();
+   define_uci_options();
+-  init_kpk();
++  memcpy(KPK_bitbase, GateKPK, sizeof(KPK_bitbase));
+   init_book(Book, "book.bin");
+   init_learning();
+   set_position(STARTPOS);
+--- a/root.c
++++ b/root.c
+@@ -51,13 +51,26 @@
+   else return 1;
+ }
+ 
++/* The comparison's gate: the keys never call two moves equal, so the order
++   qsort leaves depends on the C library's qsort. An insertion sort gives both
++   builds one order. */
++static void gate_sort(root_move_t *m, int n,
++                      int (CDECL *key)(const void *, const void *)) {
++  int i, j;
++  root_move_t t;
++  for(i = 1; i < n; i++)
++    for(j = i; j > 0 && key(&m[j-1], &m[j]) > 0; j--) {
++      t = m[j]; m[j] = m[j-1]; m[j-1] = t;
++    }
++}
++
+ static void sort_root_moves(root_move_list_t *list, int iteration) {
+   if(iteration <= 2) 
+-    qsort(list->moves, list->num, sizeof(root_move_t), key1);
++    gate_sort(list->moves, list->num, key1);
+   else if(EngineOptions.multipv == 1 || list->num == 1)
+-    qsort(list->moves, list->num, sizeof(root_move_t), key2);
++    gate_sort(list->moves, list->num, key2);
+   else 
+-    qsort(list->moves, list->num, sizeof(root_move_t), key3);
++    gate_sort(list->moves, list->num, key3);
+   list->current = 0;
+   RootSearchInfo.pv[0] = list->moves[0].move; RootSearchInfo.pv[1] = 0;
+ }
+--- a/search.c
++++ b/search.c
+@@ -23,7 +23,9 @@
+ 
+   t = get_time() - RootSearchInfo.start_time;
+   if(t<1000) last_info_time = 0;
+-  else if(t-last_info_time>=1000) {
++  /* The comparison's gate: no line once a second, whose node count depends on
++     the clock, so a search's last node count is the same in both builds */
++  else if(0) {
+     printf("info nodes " llu_format " nps " llu_format " time %d\n",
+            RootSearchInfo.nodes, (RootSearchInfo.nodes*1000ULL)/((uint64) t), 
+            t);
