@@ -1,0 +1,20 @@
+# KnightCap 3.6, by Andrew Tridgell, Jonathan Baxter and Lex Weaver (1998). Export/README and Export/knightcap.c
+# state that KnightCap is distributed under the GNU Public License (no version number specified, so GPL-2.0-or-later
+# applies; LICENSE holds GPLv2). Export/epd*.c/.h are Steven J. Edwards's permissive EPD Kit (noted in NOTICE).
+# Export/trackball.c is unused OpenGL 3D display code (#if RENDERED_DISPLAY) and is omitted from the build.
+url=https://ftp.samba.org/pub/KnightCap/KnightCap-3.6.tar.gz
+sha256=8634d08325e28808d75fde08d2a828607bf5edba075e3ba8376e00fd49fcc4d5
+dir=Export
+license=GPL-2.0-or-later
+module=knightcap.wasm
+# It speaks XBoard protocol version 1 (printing moves as `N. ... MOVE`) and has no bench or fixed-depth search
+# command. The module speaks UCI through the XBoard shim (helper/uci_xboard.c) in a single-process loop without
+# SysV shared memory or fork(), adding guarded force, sd, setboard (via ppn_to_position), and ? handling.
+# The gate gives both builds deterministic Zobrist keys (replacing getpid()-seeded libc random()), fixes lprintf's
+# va_list reuse into knightcap.log on x86-64, enlarges check_stdin()'s buffer so batched XBoard lines are not split,
+# and wires force and sd for fixed-depth comparison.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_nodes=' d=[0-9]+ n=([0-9]+) '
+gate=compare-gate.patch

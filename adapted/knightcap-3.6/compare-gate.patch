@@ -1,0 +1,103 @@
+--- a/board.c
++++ b/board.c
+@@ -9,6 +9,17 @@
+ 
+ struct hashvalue_entry hash_values;
+ 
++/* the comparison's gate: fixed-seed PRNG for Zobrist keys in place of getpid()-seeded libc random() */
++static uint64 gate_rng_state;
++
++static uint32 gate_rand32(void)
++{
++	uint64 z = (gate_rng_state += 0x9e3779b97f4a7c15ULL);
++	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
++	z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
++	return (uint32)(z ^ (z >> 31));
++}
++
+ static inline void init_hash_values(void)
+ {
+ 	static int initialised;
+@@ -18,12 +29,13 @@
+ 	initialised = 1;
+ 
+ 	memset(&hash_values, 0, sizeof(hash_values));
++	gate_rng_state = 0;
+ 
+ 	for (i=0;i<(2*KING+1);i++)
+ 		if (i != KING)
+ 			for (j=0;j<NUM_SQUARES;j++) {
+-				hash_values.v1[i][j] = random() & ~1;
+-				hash_values.v2[i][j] = random();
++				hash_values.v1[i][j] = gate_rand32() & ~1;
++				hash_values.v2[i][j] = gate_rand32();
+ 			}
+ }
+ 
+--- a/knightcap.c
++++ b/knightcap.c
+@@ -207,6 +207,18 @@
+ 				done = 1;
+ 		}
+ 
++#ifndef __wasi__
++		/* the comparison's gate: wire force and sd for native fixed-depth comparison */
++		if (strcmp(tok,"force") == 0) {
++			state->computer = 0;
++			done = 1;
++		}
++		if (sscanf(tok,"sd %d", &i) == 1) {
++			state->gate_max_depth = i;
++			done = 1;
++		}
++#endif
++
+ 		if (strcmp(tok,"go") == 0) {
+ 			state->computer = next_to_play(&state->position);
+ 			done = 1;
+@@ -445,7 +457,8 @@
+ /* users can send us moves and commands on stdin */
+ static void check_stdin(void)
+ {
+-	char line[200];
++	/* the comparison's gate: hold a whole batched XBoard command sequence in one read */
++	char line[4096];
+ 	int n;
+ 	fd_set set;
+ 	struct timeval tval;
+--- a/knightcap.h
++++ b/knightcap.h
+@@ -481,5 +481,7 @@
+ 	int hash_table_size;
+ 	int need_reset;
++	/* the comparison's gate: fixed-depth limit shared between display and search processes */
++	int gate_max_depth;
+ 	Move game_record[MAX_GAME_MOVES];
+ 	Move converged_record[MAX_GAME_MOVES];
+ 	uint32 hash_list[MAX_GAME_MOVES]; /* for repitition */
+--- a/log.c
++++ b/log.c
+@@ -50,6 +50,9 @@
+ 	if (logfile) {
++		/* the comparison's gate: avoid reusing a consumed va_list into logfile on x86-64 */
++		va_end(ap);
++		va_start(ap, format_str);
+ 		vfprintf(logfile,fmt,ap);
+ 		if (level == 0)
+ 			if (fmt[strlen(fmt)-1] == '\n')
+ 				fflush(logfile);
+ 	}
+--- a/move.c
++++ b/move.c
+@@ -2079,6 +2079,11 @@
+ 
+ 		if (v.v <= -(WIN-edepth) || v.v >= (WIN-edepth))
+ 			terminate = 1;
++#ifndef __wasi__
++		/* the comparison's gate: stop native search at the requested sd depth */
++		if (state->gate_max_depth > 0 && depth >= state->gate_max_depth)
++			terminate = 1;
++#endif
+ 
+ 		if (terminate && !pondering && state->ics_robot && state->move_time > 0.7 && !mulling) {
+ 			prog_printf("whisper Eval=%s nps=%d depth=%d cpu=%.1f%%\n",

@@ -1,0 +1,92 @@
+{
+  "name": "KnightCap",
+  "version": "3.6",
+  "historical": true,
+  "eval": "hce",
+  "date": "1998-05-17",
+  "year": 1998,
+  "originalAuthors": [
+    "Andrew Tridgell",
+    "Jonathan Baxter",
+    "Lex Weaver"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from KnightCap-3.6.tar.gz on ftp.samba.org. Export/README and Export/knightcap.c state distribution under the GNU Public License (no version specified; GPL-2.0-or-later applies and LICENSE supplies GPLv2). Export/epd*.c/.h are Steven J. Edwards's permissive EPD Kit (noted in NOTICE). Export/trackball.c is unused OpenGL 3D GUI code and is omitted from the build.",
+  "cpwPage": "KnightCap",
+  "blurb": "KnightCap 3.6 is the May 1998 release of Andrew Tridgell, Jonathan Baxter, and Lex Weaver's GPL chess engine in C, famous for pioneering TDLeaf(lambda) temporal-difference parameter learning combined with minimax search and for winning the Australasian National Computer Chess Championship in 2001 and 2006. It uses an incrementally updated 64-square attack table of 32-bit piece-sets, iterative deepening MTD(f) search with convergence heuristics, a two-level transposition table storing separate lower and upper bounds, enhanced transposition cutoffs, confirmed null-move pruning, razoring, and asymmetric evaluation and search terms. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build matching Export/makefile (without OpenGL 3D display or online TD learning). KnightCap's native SysV shared-memory and fork() process split is collapsed into a single-process XBoard command loop under #ifdef __wasi__, while the XBoard shim translates UCI to XBoard and rewrites KnightCap's iteration lines into UCI info lines. Guarded force, sd, setboard (via ppn_to_position), and ? handlers let the shim drive searches cleanly, and search_expired() polls uci_xboard_poll(). The native comparison uses a gate for deterministic Zobrist keys (replacing getpid()-seeded libc random()), x86-64 va_list safety in lprintf, a larger stdin buffer in check_stdin(), and native force/sd support.",
+  "features": [
+    {
+      "key": "Piece-Sets",
+      "label": "Piece-Set Attack Tables",
+      "group": "Board",
+      "implementation": "Incrementally updated 64-square topieces and xray_topieces 32-bit piece-set masks for move generation and square control."
+    },
+    {
+      "key": "MTD(f)",
+      "label": "MTD(f) Search",
+      "group": "Search",
+      "implementation": "Iterative deepening null-window MTD(f) driver with widening step heuristics and convergence checks."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Confirmed Null Move",
+      "group": "Search",
+      "implementation": "Depth-4 null-move search with confirmation re-search and mate-threat extensions."
+    },
+    {
+      "key": "Enhanced_Transposition_Cutoff",
+      "label": "Enhanced Transposition Cutoff",
+      "group": "Search",
+      "implementation": "Probes child hash entries before searching moves to trigger early cutoffs and seed root bounds."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Check, Recapture & Singular Extensions",
+      "group": "Search",
+      "implementation": "Extends checks, equal-material recaptures, and single-reply check evasions."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "Drops depth-1 non-extended nodes directly into quiescence when static eval falls below testv by 0.9 pawns."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Capture and tactical quiescence search driven by attack-table piece sets."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Two-Level Bound TT",
+      "group": "Tables",
+      "implementation": "Two-level priority and always-replace transposition table storing separate lower/upper bounds and depths."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers, History & Refutation",
+      "group": "Ordering",
+      "implementation": "Orders moves using hash move, refutation table, killers, history heuristic, and static capture heuristics."
+    },
+    {
+      "key": "Square_Control",
+      "label": "Board Control & Hanging Pieces",
+      "group": "Evaluation",
+      "implementation": "Per-square attack-table board control driving hanging, pinned, trapped, and mobility evaluation terms."
+    },
+    {
+      "key": "Asymmetric_Evaluation",
+      "label": "Asymmetric Evaluation",
+      "group": "Evaluation",
+      "implementation": "Four-stage evaluation (opening, middle, ending, mating) with computer-side asymmetric penalties and tactical terms."
+    },
+    {
+      "key": "Temporal_Difference_Learning#TDLeaf",
+      "label": "TDLeaf(lambda) Weights",
+      "group": "Evaluation",
+      "implementation": "High-resolution linear coefficient vector (large_coeffs.h) trained by TDLeaf(lambda) with tanh leaf squashing."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+--- a/knightcap.h
++++ b/knightcap.h
+@@ -632,12 +632,12 @@
+ 	return i1 > i2? i1 : i2;
+ }
+ 
+-static inline float fmin(float i1, float i2)
++static inline float kc_fmin(float i1, float i2)
+ {
+ 	return i1 > i2? i2 : i1;
+ }
+ 
+-static inline float fmax(float i1, float i2)
++static inline float kc_fmax(float i1, float i2)
+ {
+ 	return i1 > i2? i1 : i2;
+ }

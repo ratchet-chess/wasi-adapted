@@ -1,0 +1,10 @@
+KnightCap's Export/README and Export/knightcap.c state:
+  "KnightCap is available under the GNU public license."
+  "KnightCap is free software distributed under the GNU Public License"
+
+The bundled EPD Kit files (Export/epd.c, Export/epd.h, Export/epddefs.h,
+Export/epdglue.c, Export/epdglue.h) carry the following notice, quoted here
+without the author's address:
+  Copyright (C) 1996 by Steven J. Edwards
+  All rights reserved.  This code may be freely redistibuted and used by
+  both research and commerical applications.  No warranty exists.

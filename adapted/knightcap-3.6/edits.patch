@@ -1,0 +1,484 @@
+--- a/includes.h
++++ b/includes.h
+@@ -9,11 +9,15 @@
+ #include <ctype.h>
+ #include <errno.h>
+ #include <sys/types.h>
++#ifndef __wasi__
+ #include <sys/mman.h>
+ #include <sys/ipc.h>
+ #include <sys/shm.h>
++#endif
+ #include <sys/time.h>
++#ifndef __wasi__
+ #include <sys/resource.h>
++#endif
+ #include <sys/stat.h>
+ #include <stdarg.h>
+ 
+@@ -22,3 +26,9 @@
+ #endif
+ 
+ #include "local.h"
++
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int xboard_line(const char *line, char *out, size_t size);
++#endif
+--- a/knightcap.c
++++ b/knightcap.c
+@@ -70,12 +70,16 @@
+ 
+ void sig_wake_up(int dum)
+ {
++#ifndef __wasi__
+ 	signal(SIGUSR1, sig_wake_up);
++#endif
+ }
+ 
+ void wake_up(void)
+ {
++#ifndef __wasi__
+ 	kill(display_pid, SIGUSR1);
++#endif
+ }
+ 
+ /* setup a standard chess starting position */
+@@ -249,5 +252,9 @@
+ 		if (sscanf(tok, "level %d %d %d", &level, &mins, &increment) == 3) {
+ 			lprintf(0,"setting increment to %d\n", increment);
++#ifdef __wasi__
++			/* UCI over WASI: clear fixed-depth cap on each new go's level command */
++			state->max_depth = 0;
++#endif
+ 			if (opponent)
+ 				prog_printf("level %d %d %d\n", 
+ 					    level, mins, increment);
+@@ -435,13 +442,39 @@
+ 		if (strcmp(tok, "bclean") == 0) {
+ 			brain_clean();
+ 			done = 1;
+ 		}
++
++#ifdef __wasi__
++		/* UCI over WASI: XBoard commands needed by the shim (force, ?, sd, setboard) */
++		if (strcmp(tok, "force") == 0) {
++			state->computer = 0;
++			done = 1;
++		}
++		if (strcmp(tok, "?") == 0) {
++			state->stop_search = 1;
++			done = 1;
++		}
++		if (sscanf(tok, "sd %d", &i) == 1) {
++			state->max_depth = i;
++			done = 1;
++		}
++		if (strncmp(tok, "setboard ", 9) == 0) {
++			char *p2 = tok + 9;
++			while (*p2 == ' ') p2++;
++			ppn_to_position(p2, &state->position);
++			estimate_game_stage(&state->position, 1);
++			state->computer = 0;
++			state->need_reset = 1;
++			done = 1;
++		}
++#endif
+ 	}
+ 
+ 	return done;
+ }
+ 
+ 
++#ifndef __wasi__
+ /* users can send us moves and commands on stdin */
+ static void check_stdin(void)
+ {
+@@ -487,6 +519,7 @@
+ 		}
+ 	}
+ }
++#endif
+ 
+ 
+ void update_display(void)
+@@ -564,6 +597,7 @@
+ 
+ void idle_func(void)
+ {
++#ifndef __wasi__
+ 	int i;
+ 	Move m1;
+ 	static uint32 hash;
+@@ -737,6 +771,7 @@
+ 	match_hook();
+ 
+ 	usleep(SLEEP_TIME);
++#endif
+ }
+ 
+ 
+@@ -918,5 +953,21 @@
+ static void create_threads(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: single-process state in heap memory, without SysV shm or fork() */
++	state = (struct state *)calloc(1, sizeof(*state));
++	if (!state) {
++		exit(1);
++	}
++	state->move_time = default_move_time;
++	state->use_mulling = 0;
++	state->use_pbrain = 0;
++	state->hash_table_size = def_hash_table_size;
++	reset_board();
++	init_movements();
++	display_pid = getpid();
++	move_pid = display_pid;
++	return;
++#else
+ 	int page_size;
+ 	int len, shmid;
+ 	int pid1, pid2;
+@@ -973,6 +1025,7 @@
+ 	} else {
+ 		move_pid = pid1;
+ 	}
++#endif
+ }
+ 
+ 
+@@ -1160,14 +1213,47 @@
+ 
+ static void nodisp_loop(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: single-process XBoard command loop reading lines from the shim */
++	char line[1024];
++	while (!state->quit && fgets(line, sizeof(line), stdin)) {
++		parse_stdin(line);
++		if (state->quit) break;
++		if (next_to_play(&state->position) == state->computer && !state->position.winner) {
++			Move move;
++			if (state->need_reset) {
++				hash_reset();
++				order_reset();
++				state->need_reset = 0;
++			}
++			if (make_move(&state->position, &move)) {
++				if (next_to_play(&state->position) == state->computer &&
++				    legal_move(&state->position, &move)) {
++					state->game_record[state->position.move_num] = move;
++					display_move(&move);
++				}
++				state->stop_search = 0;
++			} else {
++				state->computer = 0;
++			}
++		}
++	}
++#else
+ 	while (1) {
+ 		idle_func();
+ 		usleep(100000);
+ 	}
++#endif
+ }
+ 
+ int main(int argc,char *argv[])
+ {
++#ifdef __wasi__
++	/* UCI over WASI: start the XBoard shim before any output; disable ASCII display and brain mulling */
++	uci_xboard_start(&(uci_xboard_engine){ "KnightCap 3.6", "Andrew Tridgell, Jonathan Baxter, Lex Weaver", UCI_XBOARD_SETBOARD, xboard_line });
++	no_display = 1;
++	use_mulling = 0;
++#endif
+ 
+ #ifdef APLINUX
+ 	ap_init();
+--- a/knightcap.h
++++ b/knightcap.h
+@@ -515,6 +515,10 @@
+ 	int total_rounds;
+ 	char notifyee[256];
+ 	char game_type[20];
++#ifdef __wasi__
++	/* UCI over WASI: fixed-depth limit set by sd N */
++	int max_depth;
++#endif
+ #if STORE_LEAF_POS
+ 	LeafEval leaf_eval[MAX_GAME_MOVES];
+ 	Position leaf_pos[MAX_GAME_MOVES];
+--- a/log.c
++++ b/log.c
+@@ -8,6 +8,10 @@
+ 
+ void log_close(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: logfile is never opened in a module */
++	if (!logfile) return;
++#endif
+ 	fclose(logfile);
+ 	logfile = NULL;
+ }
+@@ -19,6 +23,7 @@
+ 	char fmt[1024];
+ 	char *p;
+ 
++#ifndef __wasi__
+ 	if (!logfile) {
+ #if APLINUX
+ 		logfile = fopen("/ddv/data/tridge/knightcap.log","w");
+@@ -26,6 +31,7 @@
+ 		logfile = fopen("knightcap.log","w");
+ #endif
+ 	}
++#endif
+ 
+ 	va_start(ap, format_str);
+ 
+@@ -47,12 +53,14 @@
+ 			fflush(stdout);
+ 	}
+ 
++#ifndef __wasi__
+ 	if (logfile) {
+ 		vfprintf(logfile,fmt,ap);
+ 		if (level == 0)
+ 			if (fmt[strlen(fmt)-1] == '\n')
+ 				fflush(logfile);
+ 	}
++#endif
+ 
+ 	va_end(ap);
+ 
+@@ -62,6 +70,10 @@
+ 
+ int status_printf(int rew, char *format_str, ...)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: a module has no writable status file */
++	return 0;
++#endif
+ 	va_list ap;  
+ 	char fmt[1024];
+ 	char *p;
+@@ -112,6 +124,10 @@
+ 
+ int cprintf(int level, char *format_str, ...)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: a module has no writable coefficient log */
++	return 0;
++#endif
+ 	va_list ap;  
+ 
+ 
+@@ -132,6 +148,10 @@
+ 
+ int ddprintf(int level, char *format_str, ...)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: a module has no writable gradient log */
++	return 0;
++#endif
+ 	va_list ap;  
+ 
+ 
+--- a/move.c
++++ b/move.c
+@@ -70,6 +70,20 @@
+ 		return 0;
+ 	}
+ 	
++#ifdef __wasi__
++	/* UCI over WASI: poll the shim every TIMER_NODES nodes so stop and movetime are heard promptly */
++	{
++		static int last_poll;
++		if (nodes < last_poll) last_poll = nodes;
++		if (nodes > last_poll + TIMER_NODES) {
++			last_poll = nodes;
++			if (uci_xboard_poll()) {
++				state->stop_search = 1;
++				return 1;
++			}
++		}
++	}
++#endif
+ 	/* check for timer expiry every few nodes (too expensive to
+ 	   check every node, and alarm isn't accurate enough for 
+ 	   lightning) */
+@@ -2024,6 +2037,11 @@
+ 			edepth = depth;
+ 		else 
+ 			terminate = 1;
++#ifdef __wasi__
++		/* UCI over WASI: stop at the requested sd depth */
++		if (state->max_depth > 0 && depth >= state->max_depth)
++			terminate = 1;
++#endif
+ 
+ 		lprintf(0, "%s%s: %s d=%d n=%d c/q/e/t=%d/%d/%d/%d%% mo=%d%% %s mtd=%d t=%.1f %s nps=%d\n", 
+ 			pondering?"** ":"",
+@@ -2040,7 +2058,12 @@
+ 			mtd_count,
+ 			timer_elapsed(),
+ 			short_movestr(b, move),
++#ifdef __wasi__
++			/* UCI over WASI: avoid float-to-int trap on 0.0 elapsed time in wasm */
++			timer_elapsed() > 0.0f ? (int)((nodes+quiesce_nodes)/timer_elapsed()) : 0);
++#else
+ 			(int)((nodes+quiesce_nodes)/timer_elapsed()));
++#endif
+ 
+ 		hash_hits = hash_misses= hash_shallow = 0;
+ 
+@@ -2083,7 +2106,12 @@
+ 		if (terminate && !pondering && state->ics_robot && state->move_time > 0.7 && !mulling) {
+ 			prog_printf("whisper Eval=%s nps=%d depth=%d cpu=%.1f%%\n",
+ 				    evalstr(v1.v), 
++#ifdef __wasi__
++				    /* UCI over WASI: avoid float-to-int trap on 0.0 elapsed time in wasm */
++				    timer_elapsed() > 0.0f ? (int)((nodes+quiesce_nodes)/timer_elapsed()) : 0,
++#else
+ 				    (int)((nodes+quiesce_nodes)/timer_elapsed()),
++#endif
+ 				    edepth,
+ 				    cpu_percent());
+ 		}
+--- a/prog.c
++++ b/prog.c
+@@ -39,6 +39,11 @@
+ 
+ void prog_start(char *prog)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: a module cannot spawn external programs */
++	(void)prog;
++	return;
++#else
+ 	int fd1[2], fd2[2];
+ 
+ 	if (pipe(fd1) || pipe(fd2)) {
+@@ -72,10 +79,15 @@
+ 	close(fd2[1]);
+ 
+ 	exit(system(prog));
++#endif
+ }
+ 
+ int prog_running(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: no external opponent process in a module */
++	return 0;
++#endif
+ 	if (!process_exists(child_pid)) return 0;
+ 	return f_out != NULL;
+ }
+@@ -107,6 +119,11 @@
+ 
+ int prog_check_move(Move *move, int player)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: no external opponent process in a module */
++	(void)move; (void)player;
++	return 0;
++#else
+ 	static char line[1000];
+ 	static int line_len, print_len;
+ 	fd_set set;
+@@ -151,10 +168,15 @@
+ 	}
+ 
+ 	return found;
++#endif
+ }
+ 
+ void prog_exit(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: no external opponent process in a module */
++	return;
++#else
+ 	if (f_out) {
+ 		prog_printf("quit\n");
+ 		close(fd_in);
+@@ -165,4 +187,5 @@
+ 		kill(child_pid, SIGINT);
+ 		kill(child_pid, SIGTERM);
+ 	}
++#endif
+ }
+--- a/timer.c
++++ b/timer.c
+@@ -154,10 +154,15 @@
+ 
+ float cputime(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: WASI has no getrusage; fall back to walltime */
++	return walltime();
++#else
+ 	struct rusage ru;
+ 
+ 	getrusage(RUSAGE_SELF, &ru);
+ 	return ru.ru_utime.tv_sec + 1.0e-6*ru.ru_utime.tv_usec;
++#endif
+ }
+ 
+ float walltime(void)
+--- a/util.c
++++ b/util.c
+@@ -412,9 +412,49 @@
+ 
+ int process_exists(int pid)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: single-process module has no kill() or child process */
++	(void)pid;
++	return 1;
++#else
+ 	return (pid == getpid() || kill(pid,0) == 0 || errno != ESRCH);
++#endif
+ }
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: rewrite KnightCap's iteration line
++ *   "W: 0.25 d=5 n=12345 c/q/e/t=... t=0.1 e2e4 nps=..."
++ * into XBoard's "ply score time nodes pv" thinking line for the shim.
++ */
++int xboard_line(const char *line, char *out, size_t size)
++{
++	char side, ev[32], mv[16];
++	int d, n, m;
++	double t;
++	const char *tp;
++
++	if (strncmp(line, "** ", 3) == 0) return -1;
++	if (sscanf(line, "%c: %31s d=%d n=%d ", &side, ev, &d, &n) == 4 &&
++	    (side == 'W' || side == 'B')) {
++		int score;
++		if (sscanf(ev, "Mate%d", &m) == 1) score = 100000 + m;
++		else if (sscanf(ev, "-Mate%d", &m) == 1) score = -100000 - m;
++		else if (strcmp(ev, "Inf") == 0) score = 9999;
++		else if (strcmp(ev, "-Inf") == 0) score = -9999;
++		else score = (int)(atof(ev) * 100.0 + (ev[0] == '-' ? -0.5 : 0.5));
++
++		t = 0.0;
++		mv[0] = '\0';
++		tp = strstr(line, " t=");
++		if (tp) sscanf(tp + 3, "%lf %15s", &t, mv);
++		snprintf(out, size, "%d %d %d %d %s", d, score, (int)(t * 100.0 + 0.5), n, mv);
++		return 1;
++	}
++	return 0;
++}
++#endif
++
+ 
+ /* an alternative to strtok. This one can be used recursively */
+ int next_token(char **ptr,char *buff,char *sep)
