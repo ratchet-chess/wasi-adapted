@@ -1,0 +1,21 @@
+# Fairy-Max 4.8J, by Harm Geert Muller (4.8 released 2007, 4.8J source dated 2009-06-18).
+# No separate license file is in the archive; fairymax.c's header grants permissive rights ("free software, and you
+# have my permission do with it whatever you want, whether it is commercial or not"), quoted verbatim in LICENSE.
+# Built from Debian's orig tarball on snapshot.debian.org.
+url=https://snapshot.debian.org/archive/debian/20090818T040940Z/pool/main/f/fairymax/fairymax_4.8j.orig.tar.gz
+sha256=e3268e2964e390a927359e583ad31fef1af2dee118e0b30f2aebc4f2dba694fd
+dir=fairymax-4.8j
+license=Custom-Permissive
+module=fairymax.wasm
+# It speaks XBoard protocol version 2 with setboard=0 (uses protocol-1 edit) and memory=1, and has no bench.
+# The module speaks UCI through the XBoard shim (helper/uci_xboard.c) with UCI_XBOARD_EDIT, and embeds fmax.ini's
+# normal chess definition under #ifdef __wasi__ so it needs no filesystem. The native build reads fmax.ini from the
+# source tree and is driven over XBoard by tools/positions.ts --xboard sd --xboard-edit.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_edit=1
+# InitEngine() fills Zobrist table T[] from libc rand() and seeds rand() from GetTickCount(), and D() adds opening
+# noise from rand() for GamePtr < 6. Because glibc and wasi-libc implement different rand() generators and wall-clock
+# seeds differ, the gate replaces both with a fixed portable LCG for comparison; the kept module has edits.patch alone.
+gate=gate.patch

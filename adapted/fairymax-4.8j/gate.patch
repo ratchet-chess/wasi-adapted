@@ -1,0 +1,36 @@
+--- a/fairymax.c
++++ b/fairymax.c
+@@ -125,6 +125,14 @@
+ }
+          
+ 
++/* gate: fixed portable PRNG so Zobrist table T[] and opening noise match between glibc and wasi-libc */
++static unsigned int gate_seed = 1;
++static int gate_rand(void)
++{
++ gate_seed = gate_seed * 1103515245u + 12345u;
++ return (int)((gate_seed >> 16) & 0x7fff);
++}
++
+ D(k,q,l,e,E,z,n)        /* recursive minimax search, k=moving side, n=depth*/
+ int k,q,l,e,E,z,n;      /* (q,l)=window, e=current eval. score, E=e.p. sqr.*/
+ {                       /* e=score, z=prev.dest; J,Z=hashkeys; return score*/
+@@ -187,7 +195,7 @@
+          b[y]+=V=y+r+1&S?647-p:2*(u&y+16&32);  /* upgrade P or convert to Q*/
+          V>>=sh;                               /* for Shatranj promo to F  */
+          i+=V;                                 /* promotion / passer bonus */
+-        } if(z&S && GamePtr<6) v+=(rand()>>10&31)-16;
++        } if(z&S && GamePtr<6) v+=(gate_rand()>>10&31)-16;
+         J+=J(0);Z+=J(4)+G-S;
+         SHAMAX( pl[k]-=!!t; )                  /* count pieces per side    */
+         v+=e+i;V=m>q?m:q;                      /*** new eval & alpha    ****/
+@@ -335,8 +343,7 @@
+ {
+  int i, j;
+ 
+- N=32*S+7;W(N-->S+3)T[N]=rand()>>9;
+- srand(GetTickCount());
++ N=32*S+7;W(N-->S+3)T[N]=gate_rand()>>9;
+ }
+ 
+ InitGame()

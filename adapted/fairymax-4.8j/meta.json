@@ -1,0 +1,90 @@
+{
+  "name": "Fairy-Max",
+  "version": "4.8J",
+  "historical": true,
+  "eval": "hce",
+  "date": "2009-06-18",
+  "year": 2009,
+  "originalAuthors": [
+    "Harm Geert Muller"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Debian's orig tarball (fairymax_4.8j.orig.tar.gz on snapshot.debian.org). The source archive has no separate license file; fairymax.c's header grants permissive permission to do whatever one wants with it, commercial or not, quoted verbatim in LICENSE.",
+  "cpwPage": "Fairy-Max",
+  "blurb": "Fairy-Max 4.8J is Harm Geert Muller's compact XBoard C engine descended from his sub-2 KB micro-Max chess program, generalized to load piece movement tables from fmax.ini. Its entire search, move generator, and evaluation still fit in roughly 120 lines of C on a 0x88 board: internal iterative deepening at every node, always-replace transposition table probing and best-move-first ordering, null-move pruning, check extensions, late-move reductions, futility pruning, MVV/LVA capture ordering, and incremental evaluation with centralization, pawn structure, and king safety. Adapted to UCI over WASI through the XBoard shim with standard chess tables embedded.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build. The engine keeps its XBoard protocol 2 loop (with Hash mapped to its memory command and FENs sent via protocol-1 edit); guarded WASI edits embed fmax.ini's normal chess definition via fmemopen, add periodic shim polling during root search to unwind cleanly on stop or movetime, and return 0 from main on quit and EOF. Compared natively over XBoard at depth 5 with edit-mode positions using a gate that replaces libc rand() and wall-clock srand() with a fixed portable LCG so the Zobrist table and opening noise match across glibc and wasi-libc.",
+  "features": [
+    {
+      "key": "0x88",
+      "label": "0x88 Board",
+      "group": "Board",
+      "implementation": "A 16x8 0x88 board array with off-board test y&128, sharing its unused half for the centralization table."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Node Iterative Deepening",
+      "group": "Search",
+      "implementation": "Iterative deepening inside the single recursive search function D(), deepening from the transposition table depth up to target depth or root time limit."
+    },
+    {
+      "key": "Alpha-Beta",
+      "label": "Fail-Soft Negamax",
+      "group": "Search",
+      "implementation": "Compact fail-soft negamax alpha-beta with delayed-loss mate-distance adjustment on the window and return score."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Attempts a null-move search with R=2 (d-3) whenever depth exceeds 2 and remaining material is above the endgame threshold."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "In-Check Extensions",
+      "group": "Search",
+      "implementation": "Extends search depth by one ply when the null-move reply indicates the moving side is in check or in low-material endgames."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reduces non-capture, non-pawn, non-hash moves by one ply at depth > 5 and re-searches at full depth if the reduced search beats alpha."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "At frontier depths (C <= 2), prunes moves whose incremental evaluation does not exceed the current best score or alpha."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Unified Quiescence",
+      "group": "Search",
+      "implementation": "Handles quiescence inside D() at d <= 2 by standing pat on static eval and searching captures with MVV/LVA scoring at d == 1."
+    },
+    {
+      "key": "MVV-LVA",
+      "label": "MVV/LVA & Hash Ordering",
+      "group": "Ordering",
+      "implementation": "Tries the transposition-table best move first via a goto sneak-in, then scores d=1 captures by victim value minus attacker piece type."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Always-replace hash table (resizable via XBoard memory / UCI Hash) storing 32-bit lock, score, depth, bound flags, and best move."
+    },
+    {
+      "key": "Zobrist_Hashing",
+      "label": "Zobrist Hashing",
+      "group": "Tables",
+      "implementation": "Incremental 64-bit split hash keys (J and Z) updated via unaligned 32-bit reads from a 4 KB random table T[]."
+    },
+    {
+      "key": "Incremental_Updates",
+      "label": "Incremental Evaluation",
+      "group": "Evaluation",
+      "implementation": "Updates material, quadratic centralization table, castling bonus, pawn structure, passer push bonus, and middlegame king freeze incrementally during search."
+    }
+  ]
+}
