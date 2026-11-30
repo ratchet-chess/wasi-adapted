@@ -40,7 +40,7 @@
 +
 +/* UCI over WASI: what the shim knows of the engine, which it keeps for the whole run */
 +static uci_xboard_engine xboard_engine = {
-+  "GNU Chess 1989-08", "Stuart Cracraft, John Stanback, Hans Eric Sandstrom", UCI_XBOARD_EDIT, xboard_line
++  "GNU Chess 1989-08", "Stuart Cracraft, John Stanback, Hans Eric Sandstrom", UCI_XBOARD_EDIT | UCI_XBOARD_BUDGET, xboard_line
 +};
 +#endif
 +

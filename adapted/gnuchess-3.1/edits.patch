@@ -36,7 +36,7 @@
  
 +#ifdef __wasi__
 +  /* UCI over WASI: take stdin and stdout for the XBoard shim (protocol 1 with edit setup) */
-+  uci_xboard_start (&(uci_xboard_engine){ "GNU Chess 3.1", "Stuart Cracraft, John Stanback, Hans Eric Sandstrom", UCI_XBOARD_EDIT, xboard_line });
++  uci_xboard_start (&(uci_xboard_engine){ "GNU Chess 3.1", "Stuart Cracraft, John Stanback, Hans Eric Sandstrom", UCI_XBOARD_EDIT | UCI_XBOARD_BUDGET, xboard_line });
 +#endif
 +
    while (argc > 1 && ((argv[1][0] == '-') || (argv[1][0] == '+')))

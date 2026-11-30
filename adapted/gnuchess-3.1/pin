@@ -13,6 +13,8 @@ module=gnuchess.wasm
 # same XBoard I/O glue and 32-bit Zobrist key initialization to both builds for comparison.
 compare=positions
 go="depth 5"
+# The engine reads XBoard's `level 0 M 0` as M minutes per move, so the module flags UCI_XBOARD_BUDGET: the shim
+# gives it no clock and ends a clocked search at the clock's share for the move.
 native=xboard
 xboard_depth=depth
 xboard_edit=1
