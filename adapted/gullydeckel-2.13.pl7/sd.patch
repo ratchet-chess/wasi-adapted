@@ -1,0 +1,20 @@
+--- a/src/input.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/input.c	2026-11-29 21:26:59.358886206 -0600
+@@ -938,6 +938,17 @@
+       bogomips();
+       break;
+     default: 
++#ifndef __wasi__
++      /* the gate: sd N limits the native build's depth, as the module's edits read it; Gullydeckel has no sd */
++      {
++	int gate_sd;
++	if (sscanf(cmd_buf, "sd %d", &gate_sd) == 1)
++	  {
++	    gameopt.maxdepth = MAX(1, MIN(gate_sd, MAX_SEARCH_DEPTH >> 1));
++	    break;
++	  }
++      }
++#endif
+       /* keep errorflags set by command parser */
+       if(command_error_reason == NO_ERROR) 
+ 	command_error_reason = UNKNOWN_CMD;

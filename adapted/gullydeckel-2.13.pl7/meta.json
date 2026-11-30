@@ -1,0 +1,108 @@
+{
+  "name": "Gullydeckel",
+  "version": "2.13.pl7",
+  "historical": true,
+  "eval": "hce",
+  "date": "2000-06-18",
+  "year": 2000,
+  "originalAuthors": [
+    "Martin Borriss"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Martin Borriss's own source archive g2.tgz, as the Wayback Machine kept it from gully.borriss.com, because his git repo starts at 2.16. Its RELEASE and README put Gullydeckel under the GNU General Public License, and its file GPL is version 2 of that license, copied verbatim to LICENSE.",
+  "cpwPage": "Gullydeckel",
+  "blurb": "Gullydeckel 2.13.pl7 is the June 2000 release of Martin Borriss's GPL chess program in C, a second version written mainly in 1996 in Dresden and taken up again in 2000. On a 0x88 board with piece lists, it searches by iterative deepening with aspiration windows, a recursive null move, check extensions and a quiescence search of winning captures only, orders moves by the hash move, SEE and two killers, and evaluates lazily: material, pawn structure from a pawn hash table, rooks on open files and the seventh rank, and endgame knowledge that mates with bishop and knight. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of src/Makefile's gully2 with its fast flags, the module speaking UCI through the XBoard shim with protocol-1 edit setup. Guarded edits route stdio through helper/uci_xboard.h, poll the shim in search() so a stop or a movetime ends the search once the root has a move (natively it hears input only while pondering), take XBoard sd N as the depth limit, read the time from the monotonic clock in place of times(), send its log to stderr in place of syslog, and rewrite its thinking line's time to centiseconds and its mate scores. The native build is compared over XBoard at depth 6, with a gate that adds the same sd N to it. Positions set through edit carry castling rights read from the placement and no en passant square. Its book code, src/book.c, which is mostly Crafty's, is left out of both builds for a stub that reports no book, as the engine does when book.bin is missing, so it plays without a book; no Hash option.",
+  "features": [
+    {
+      "key": "0x88",
+      "label": "0x88 Board",
+      "group": "Board",
+      "implementation": "A 128-square 0x88 board holding pointers into the piece list, with a 256-entry vector table of ray directions by square difference."
+    },
+    {
+      "key": "Piece-Lists",
+      "label": "Piece Lists",
+      "group": "Board",
+      "implementation": "A piece list of packed piece and square entries, white's then black's, scanned by move generation and evaluation."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Depth-by-depth alpha-beta search to the depth limit or the clock, keeping the last iteration's move when one is cut short."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A 40-centipawn window around the last iteration's score, re-searched with an open bound on a fail high or a fail low."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move (R=2)",
+      "group": "Search",
+      "implementation": "A recursive null move with a depth reduction of 2, not twice in a row and not in check, taking only cutoffs."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Check Extensions",
+      "group": "Search",
+      "implementation": "A node whose side to move is in check keeps its depth instead of losing a ply."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Winning-Capture Quiescence",
+      "group": "Search",
+      "implementation": "A horizon search of captures that SEE scores as winning and that can still raise the score above alpha."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "An attacker-list exchange evaluator, called before a capture is made, that scores captures for ordering and prunes quiescence."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Two Killers",
+      "group": "Ordering",
+      "implementation": "Two killer slots per ply after the hash move and the captures, with the first six legal moves picked by key and the rest taken in order."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "A 2^18-entry table keyed by a 64-bit Zobrist signature from a fixed lagged-Fibonacci generator, always replacing, storing bounds and the best move."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "A pawn table holding the pawn score with half-open file masks and the files of weak and passed pawns."
+    },
+    {
+      "key": "Lazy_Evaluation",
+      "label": "Lazy Evaluation",
+      "group": "Evaluation",
+      "implementation": "Material alone is returned when it lies outside the alpha-beta window by more than the largest positional score."
+    },
+    {
+      "key": "Pawn_Structure",
+      "label": "Pawn Structure",
+      "group": "Evaluation",
+      "implementation": "Doubled, isolated and backward pawns and passed pawns, scored for both colors in the pawn hash."
+    },
+    {
+      "key": "Rook_on_Open_File",
+      "label": "Rooks on Open Files",
+      "group": "Evaluation",
+      "implementation": "Bonuses for a rook on an open or a half-open file, read from the pawn table's file masks."
+    },
+    {
+      "key": "Rook_on_Seventh",
+      "label": "Rooks on the Seventh",
+      "group": "Evaluation",
+      "implementation": "A bonus for a rook on the seventh rank, and a larger one for the second rook there."
+    }
+  ]
+}

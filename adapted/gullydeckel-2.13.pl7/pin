@@ -1,0 +1,27 @@
+# Gullydeckel 2.13.pl7, by Martin Borriss (version.h 2000-06-18). No git repo holds it: the author's borriss/gully
+# starts at 2.16, so this is his own source archive g2.tgz, as the Wayback Machine kept it from gully.borriss.com.
+# RELEASE and README put it under the GNU General Public License, naming no version, and its file GPL is version 2,
+# copied verbatim to LICENSE because tools/package.ts does not look for a file named GPL.
+url=https://web.archive.org/web/20020206050500id_/http://gully.borriss.com/g2.tgz
+sha256=9f41ef292450c647eeb99da613d9db5d762e628cf9b6615bef6bebb2a33fda27
+dir=.
+license=GPL-2.0-only
+module=gullydeckel.wasm
+# src/book.c is mostly Robert Hyatt's code from Crafty ("Most of its code and comments is directly (c) Bob Hyatts
+# solution for Crafty"), under Crafty's terms, which are not the GPL. Decision gullydeckel-crafty-files drops it, and
+# nobook.c reports no book in both builds. No build reads a book file, since book.bin is a separate download, so the
+# search is unchanged. hash.c's random32, borrowed from Crafty too, is kept by the same decision.
+drop=src/book.c
+# It speaks XBoard protocol 1: no features, no setboard (edit, castling read from the placement), and no depth command
+# (`depth` is listed but not implemented; --maxdepth is a command-line option only). Its bench searches six positions
+# for 30 s each. It hears input only while pondering, and stops a search on its clock alone. The module speaks UCI
+# through the XBoard shim with UCI_XBOARD_EDIT, polls the shim in its search, takes sd N for the shim's go depth, and
+# reads its thinking line, whose node count is gamestat.evals (the calls of evaluate), through a rewrite.
+compare=positions
+go="depth 6"
+native=xboard
+xboard_edit=1
+# The gate adds the same sd N to the native build, so both builds search to a depth: its `depth` command is
+# NOTIMPLEMENTED_CMD, and its one depth limit is --maxdepth on the command line. Decision pre2008-xboard-gates allows
+# such a gate for a missing harness command; the module's edits take sd N themselves.
+gate=sd.patch

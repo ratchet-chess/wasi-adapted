@@ -1,0 +1,253 @@
+--- a/include/chess.h	2000-06-18 14:53:50.000000000 -0500
++++ b/include/chess.h	2026-11-29 21:29:01.207842155 -0600
+@@ -5,6 +5,11 @@
+ 
+ #include "board.h"
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++#endif
++
+ #ifndef NULL
+ #define NULL ((void*) 0)
+ #endif
+@@ -197,7 +202,12 @@
+   /* overflows after 60 hours at 20k nps */
+   unsigned long nodes_total;
+   int pos;
++#ifdef __wasi__
++/* UCI over WASI: a wasm object has no common symbols, so this header only declares test_stat, and data.c defines it */
++};
++#else
+ } test_stat;
++#endif
+ 
+ extern struct test_stats_tag test_stat;
+ 
+--- a/src/helpers.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/helpers.c	2026-11-29 21:29:35.399250448 -0600
+@@ -396,9 +396,12 @@
+       fprintf(stdout,"unknown C compiler.\n");
+ #endif
+       
++#ifndef __wasi__
++/* UCI over WASI: a module runs no shell, and clang has no #system assertion */
+ #if #system(unix)
+       system("cat /proc/cpuinfo | egrep 'model|bogo';date");
+ #endif
++#endif
+       
+ #ifdef COMPILE_FAST
+       fprintf(stdout,"Fastest compilation\n");
+--- a/src/input.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/input.c	2026-11-29 21:32:31.995843161 -0600
+@@ -4,8 +4,11 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <ctype.h>
++#ifndef __wasi__
++/* UCI over WASI: check_input asks the shim, not FIONREAD */
+ #include <sys/ioctl.h>
+ #include <unistd.h>
++#endif
+ 
+ #include "chess.h"
+ #include "input.h"
+@@ -627,6 +630,14 @@
+ 	{
+ 	  int i;
+ 
++#ifdef __wasi__
++	  /* UCI over WASI: XBoard's sd N limits the depth, for the shim's go depth; new lifts the limit */
++	  if (sscanf(static_inbuf, "sd %d", &i) == 1)
++	    {
++	      gameopt.maxdepth = MAX(1, MIN(i, MAX_SEARCH_DEPTH >> 1));
++	      continue;
++	    }
++#endif
+ 	  i = read_command(&static_inbuf[0]);
+ 	  do_command(i,NULL);
+ 	  if(i == GNU_CMD_GO || i == GNU_CMD_QUIT)
+@@ -650,12 +661,17 @@
+ int 
+ check_input()
+ {
++#ifdef __wasi__
++  /* UCI over WASI: the shim says whether a line waits, in place of FIONREAD on stdin */
++  return uci_xboard_poll();
++#else
+   if(input_pending) return input_pending;
+   ioctl(STDIN_FILENO, FIONREAD, &input_pending);
+ #if 0
+   fflush(stdout);  /* why this? */
+ #endif
+   return input_pending;
++#endif
+ }
+ 
+ 
+@@ -844,6 +860,10 @@
+       }
+       else if(init_the_game(&the_game) == 0)
+ 	err_quit("init_the_game");
++#ifdef __wasi__
++      /* UCI over WASI: a new game lifts the depth limit of an earlier sd */
++      gameopt.maxdepth = MAX_SEARCH_DEPTH >> 1;
++#endif
+       /* 
+        * in games vs. humans, xboard puts us in
+        * force mode and starts a new game. I explicitly
+--- a/src/logger.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/logger.c	2026-11-29 21:26:15.230185783 -0600
+@@ -6,7 +6,13 @@
+ #include <string.h>
+ #include <stdlib.h>
+ 
+-#ifdef UNIX
++#ifdef __wasi__
++/* UCI over WASI: wasi-libc has no syslog, so the log goes to stderr, where LOG_PERROR also sends it */
++#include "uci_xboard.h"
++#define LOG_ERR 3
++#define openlog(ident, option, facility) ((void) 0)
++#define syslog(priority, buf) fputs(buf, stderr)
++#elif defined(UNIX)
+ #include <syslog.h>
+ #endif
+ 
+--- a/src/main.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/main.c	2026-11-29 21:26:15.229902629 -0600
+@@ -4,7 +4,13 @@
+ #include <stdlib.h>
+ #include <stdio.h>
+ #include <signal.h>
++#ifdef __wasi__
++/* UCI over WASI: wasi-libc has no syslog; logger.c writes the log to stderr */
++#define LOG_PERROR 0x20
++#define LOG_USER (1<<3)
++#else
+ #include <syslog.h> /* LOG_* constants */
++#endif
+ #include <time.h> /* time */
+ 
+ #include "chess.h"
+@@ -24,6 +30,55 @@
+ 
+ int debug = 0; /* for syslogd error logging */
+ 
++#ifdef __wasi__
++#include <string.h>
++#include "version.h"
++
++/*
++ * UCI over WASI: reads the thinking line ` D. score secs evals TD pv` as the shim's `D score cs nodes pv`, with the
++ * time in centiseconds, a mate score as 100000 + moves, and the T token and the <HT> marks left out. A fail-high or
++ * fail-low line holds a bound, not a score, and is dropped.
++ */
++static int
++xboard_line(const char *line, char *out, size_t size)
++{
++  int d, v, t, nodes, td, n = 0;
++  char w;
++  const char *p;
++  size_t o = 0;
++
++  if (sscanf(line, " %d%c %d %d %d T%d%n", &d, &w, &v, &t, &nodes, &td, &n) == 6 && n > 0)
++    {
++      if (w == '+' || w == '-')
++	return -1;
++      if (v > -MATE - 200)
++	v = 100000 + (-MATE - v + 1) / 2;
++      else if (v < MATE + 200)
++	v = -100000 - (v - MATE + 1) / 2;
++      o = (size_t) snprintf(out, size, "%d%s %d %d %d", d, w == '.' ? "." : "", v, t * 100, nodes);
++      p = line + n;
++    }
++  else if (strstr(line, "<HT>"))
++    p = line;
++  else
++    return 0;
++  for (; *p && o + 1 < size; p++)
++    {
++      if (strncmp(p, "<HT>", 4) == 0)
++	{
++	  p += 3;
++	  continue;
++	}
++      out[o++] = *p;
++    }
++  out[o] = '\0';
++  return 1;
++}
++
++static const uci_xboard_engine xboard_engine =
++  { "Gullydeckel " VERSION, "Martin Borriss", UCI_XBOARD_EDIT, xboard_line };
++#endif
++
+ static int opponent_move(move_t *);
+ static int computer_move(int force);
+ static int play(void);
+@@ -39,6 +94,10 @@
+ {
+   time_t t;
+ 
++#ifdef __wasi__
++  /* UCI over WASI: take stdin and stdout for the XBoard shim (protocol 1 with edit setup) */
++  uci_xboard_start(&xboard_engine);
++#endif
+   print_version(1);
+ 
+   /* handle SIGINT */
+--- a/src/mstimer.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/mstimer.c	2026-11-29 21:32:31.996090195 -0600
+@@ -9,7 +9,10 @@
+    in a while and is therefore likely to break.
+    */
+ 
+-#ifdef UNIX
++#ifdef __wasi__
++/* UCI over WASI: the monotonic clock in place of times() */
++#include <time.h>
++#elif defined(UNIX)
+ #include <sys/times.h>
+ #include <time.h>
+ #endif
+@@ -87,7 +90,13 @@
+ unsigned long
+ get_time(void)
+ {
+-#ifdef UNIX
++#ifdef __wasi__
++  /* UCI over WASI: centiseconds of the monotonic clock, in place of times(), which wasi-libc has only as an emulation */
++  struct timespec ts;
++
++  clock_gettime(CLOCK_MONOTONIC, &ts);
++  return (unsigned long) ts.tv_sec * 100 + (unsigned long) ts.tv_nsec / 10000000;
++#elif defined(UNIX)
+   struct tms t;
+   
+   (void) times(&t);
+--- a/src/search.c	2000-06-18 14:53:50.000000000 -0500
++++ b/src/search.c	2026-11-29 21:26:28.937222256 -0600
+@@ -44,6 +44,21 @@
+ 
+   gamestat.search_nps++; /* search nps */
+ 
++#ifdef __wasi__
++  /*
++   * UCI over WASI: hear the shim during a search, which natively hears input only while pondering. A waiting line
++   * (stop, or a movetime run out) ends the search once the root has a move, as the clock does.
++   */
++  if(abort_search)
++    return 0;
++  if(global_search_state == SEARCHING && (gamestat.search_nps & 1023) == 0
++     && principal_variation[0][0].from_to && uci_xboard_poll())
++    {
++      abort_search = 1;
++      return 0;
++    }
++#endif
++
+   /* abort search due to exceeded search time */
+   if(gamestat.next_time_check < gamestat.evals)
+     {
