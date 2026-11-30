@@ -1,0 +1,13 @@
+# Sloppy 0.2.0, by Ilari Pihlajisto (2008-02-05). README.txt and every source file state the GNU General Public
+# License, version 3 or any later version; COPYING.txt is GPL version 3. magicmoves.h and magicmoves.c carry
+# Pradyumna Kannan's zlib-style permissive notice.
+# Pinned to the upstream cutechess/sloppy commit for v0.2.0.
+url=https://github.com/cutechess/sloppy.git
+commit=dd650b7ca6fc0e5f8180b9a764fe80d93fcd7b56
+license=GPL-3.0-or-later
+module=sloppy.wasm
+# Sloppy speaks XBoard protocol 2 (setboard=1) and its built-in bench reads bench.txt from disk. The module speaks UCI
+# through the XBoard shim (helper/uci_xboard.c), and both builds are compared over positions.txt at fixed depth.
+compare=positions
+go="depth 8"
+native=xboard

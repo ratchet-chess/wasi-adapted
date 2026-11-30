@@ -1,0 +1,245 @@
+--- a/egbb.c
++++ b/egbb.c
+@@ -20,7 +20,9 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include "sloppy.h"
+-#ifdef WINDOWS
++#ifdef __wasi__
++/* UCI over WASI: a module cannot dynamically load external bitbase shared libraries */
++#elif defined(WINDOWS)
+   #include <windows.h>
+   #include <io.h>
+   #include <conio.h>
+@@ -31,7 +33,9 @@
+ #include "debug.h"
+ #include "egbb.h"
+ 
+-#ifdef WINDOWS
++#ifdef __wasi__
++  #define CDECL
++#elif defined(WINDOWS)
+   #undef CDECL
+   #define CDECL __cdecl
+   #define EGBB_NAME "egbbdll.dll"
+@@ -57,7 +61,9 @@
+ 				  int load_options);
+ static PPROBE_EGBB probe_egbb = NULL;
+ 
++#ifndef __wasi__
+ static HMODULE egbb_hnd = NULL;
++#endif
+ static bool bitbases_loaded = false;
+ 
+ 
+@@ -65,6 +71,14 @@
+ bool
+ load_bitbases(const char *main_path, size_t cache_size, EgbbLoadType load_type)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: no dynamic bitbase loading in WASI */
++	(void)main_path;
++	(void)cache_size;
++	(void)load_type;
++	bitbases_loaded = false;
++	return false;
++#else
+ 	PLOAD_EGBB load_egbb;
+ 	char path[MAX_BUF];
+ 
+@@ -97,12 +111,16 @@
+ 	load_egbb(main_path, (int)cache_size, load_type);
+ 	bitbases_loaded = true;
+ 	return true;
++#endif
+ }
+ 
+ /* Unload the endgame bitbase object/library.  */
+ void
+ unload_bitbases(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: no dynamic bitbase library was loaded */
++#else
+ 	if (egbb_hnd == NULL)
+ 		return;
+ 
+@@ -115,6 +133,7 @@
+ 	egbb_hnd = NULL;
+ 	probe_egbb = NULL;
+ 	bitbases_loaded = false;
++#endif
+ }
+ 
+ /* Probe the endgame bitbases for a result.
+--- a/game.c
++++ b/game.c
+@@ -340,7 +340,10 @@
+ 	chess->in_book = false;
+ 	chess->cpu_color = new_cpu_color;
+ 
++#ifndef __wasi__
++	/* UCI over WASI: a module has no files to remove */
+ 	/* Delete the (possibly) existing GAME_LOG file.  */
+ 	if (remove(GAME_LOG) && errno != ENOENT)
+ 		my_perror("Can't delete file %s", GAME_LOG);
++#endif
+ }
+--- a/input.c
++++ b/input.c
+@@ -450,7 +450,20 @@
+ 
+ /* See if there's any input (with a line break) in stdin. If there is,
+    then return the type of the input.  */
+-#ifdef WINDOWS
++#ifdef __wasi__
++
++CmdType
++input_available(Chess *chess)
++{
++	ASSERT(2, chess != NULL);
++
++	/* UCI over WASI: ask the shim whether an XBoard line waits, in place of select() */
++	if (uci_xboard_poll())
++		return get_cmd_type(chess);
++
++	return CMDT_NONE;
++}
++#elif defined(WINDOWS)
+ 
+ CmdType
+ input_available(Chess *chess)
+--- a/main.c
++++ b/main.c
+@@ -540,7 +540,12 @@
+ {
+ 	Chess chess;
+ 
++#ifdef __wasi__
++	/* UCI over WASI: start the XBoard shim before any stdout call, and skip reading a config file */
++	uci_xboard_start(&(uci_xboard_engine){ "Sloppy 0.2.0", "Ilari Pihlajisto", 0, sloppy_xboard_line });
++#else
+ 	parse_config_file("config");
++#endif
+ 	setbuf(stdout, NULL);
+ 	log_date("Sloppy started at ");
+ 	initialize(&chess);
+--- a/sloppy.h
++++ b/sloppy.h
+@@ -50,6 +50,12 @@
+ 
+ #endif /* not _MSC_VER */
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int sloppy_xboard_line(const char *line, char *out, size_t size);
++#endif
++
+ /* Define fixed-size integer types.  */
+ typedef int8_t S8;
+ typedef uint8_t U8;
+--- a/util.c
++++ b/util.c
+@@ -23,7 +23,10 @@
+ #include <errno.h>
+ #include <stdarg.h>
+ #include <time.h>
++#ifndef __wasi__
++/* UCI over WASI: wasi-libc has no sys/timeb.h; get_ms uses clock_gettime instead */
+ #include <sys/timeb.h>
++#endif
+ #include "sloppy.h"
+ #ifdef WINDOWS
+ #include <windows.h>
+@@ -48,13 +51,25 @@
+ Settings settings = {
+ 	0x200000,	/* hash size (num. of entries) */
+ 	4,		/* egbb_max_men */
++#ifdef __wasi__
++	/* UCI over WASI: a module has no files, dynamic libraries or threads; disabling logging also avoids
++	   recursive my_error -> update_log -> fopen("errlog.txt") failures */
++	EGBB_OFF,	/* egbb load type */
++	0x400000,	/* egbb cache size (bytes) */
++	"",		/* egbb path */
++	1,		/* num. of threads */
++	BOOK_OFF,	/* book mode */
++	false,		/* book learning */
++	false		/* logfile */
++#else
+ 	LOAD_4MEN,	/* egbb load type */
+ 	0x400000,	/* egbb cache size (bytes) */
+ 	"",		/* egbb path */
+ 	-1,		/* num. of threads */
+ 	BOOK_MEM,	/* book mode */
+ 	true,		/* book learning */
+ 	true		/* logfile */
++#endif
+ };
+ 
+ static int rand_seed = 1;	/* seed for the random number generator */
+@@ -370,10 +385,17 @@
+ S64
+ get_ms(void)
+ {
++#ifdef __wasi__
++	/* UCI over WASI: wasi-libc has no ftime(); read the wall clock through clock_gettime */
++	struct timespec ts;
++	clock_gettime(CLOCK_REALTIME, &ts);
++	return ((S64)ts.tv_sec * 1000) + (ts.tv_nsec / 1000000);
++#else
+ 	struct timeb time_buf;
+ 	ftime(&time_buf);
+ 
+ 	return ((S64)time_buf.time * 1000) + time_buf.millitm;
++#endif
+ }
+ 
+ /* Display an ASCII progressbar in position <i> with <nsteps> steps.  */
+--- a/util.h
++++ b/util.h
+@@ -6,7 +6,10 @@
+ 
+ 
+ /* If this is defined, Sloppy can use one or more threads (pthreads).  */
++#ifndef __wasi__
++/* UCI over WASI: a wasm32-wasip1 module is single-threaded; search already runs on one thread */
+ #define USE_THREADS
++#endif
+ 
+ typedef enum _BookType
+ {
+--- a/xboard.c
++++ b/xboard.c
+@@ -433,6 +433,31 @@
+ 	return 0;
+ }
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: convert Sloppy's mate scores in thinking lines to the 100000 + N form uci_xboard.c expects.
++ */
++int
++sloppy_xboard_line(const char *line, char *out, size_t size)
++{
++	int depth, score, csec, n;
++	unsigned long long nodes;
++
++	if (sscanf(line, "%d %d %d %llu%n", &depth, &score, &csec, &nodes, &n) == 4) {
++		if (score > VAL_LIM_MATE) {
++			int mate = 100000 + (VAL_MATE - score + 1) / 2;
++			snprintf(out, size, "%d %d %d %llu%s", depth, mate, csec, nodes, line + n);
++			return 1;
++		}
++		if (score < -VAL_LIM_MATE) {
++			int mate = -100000 - (VAL_MATE + score) / 2;
++			snprintf(out, size, "%d %d %d %llu%s", depth, mate, csec, nodes, line + n);
++			return 1;
++		}
++	}
++	return 0;
++}
++#endif
+ 
+ 
+ 

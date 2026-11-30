@@ -1,0 +1,109 @@
+{
+  "name": "Sloppy",
+  "version": "0.2.0",
+  "historical": true,
+  "eval": "hce",
+  "date": "2008-02-05",
+  "year": 2008,
+  "originalAuthors": [
+    "Ilari Pihlajisto"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "README.txt and every source file state the GNU General Public License, version 3 or any later version; COPYING.txt is GPL version 3. magicmoves.h and magicmoves.c carry Pradyumna Kannan's zlib-style permissive notice.",
+  "upstreamTag": "v0.2.0",
+  "cpwPage": "Sloppy",
+  "blurb": "Sloppy 0.2.0 is Ilari Pihlajisto's February 2008 C bitboard engine, built on Pradyumna Kannan's minimized magic bitboards with a strictly legal move generator. It pairs PVS, null-move pruning, futility pruning, late-move reductions, internal iterative deepening and mate distance pruning with a Fruit 2.1-inspired tapered evaluation and pawn hash table. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Plain wasm32-wasip1 build speaking UCI through the XBoard shim (helper/uci_xboard.c) and the C poll helper. Dynamic Scorpio bitbase loading, config/log/book file access, and threaded perft are disabled under __wasi__, matching a native build run without external config, book, or bitbase files; both builds run with the default 32 MB transposition table and are compared at fixed depth over positions.txt.",
+  "features": [
+    {
+      "key": "Magic_Bitboards",
+      "label": "Magic Bitboards",
+      "group": "Board",
+      "implementation": "Pradyumna Kannan's minimized magic bitboards (magicmoves.c) for sliding piece attacks."
+    },
+    {
+      "key": "Move_Generation#Legal",
+      "label": "Legal Move Generation",
+      "group": "Board",
+      "implementation": "Strictly legal move generator using pin masks, check masks, and king threat masks."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Searches captures, promotions, checks on the first ply, and full evasions when in check."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null-move pruning with R=3 at non-PV nodes, with a mate-threat extension on fail-low mate scores."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Prunes quiet non-tactical moves at depth 1 and 2 when static eval plus depth margin stays below alpha."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reduces late quiet moves by one ply past depth 2 in non-PV nodes, with full-depth re-search on fail-high."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "IID",
+      "group": "Search",
+      "implementation": "Runs a reduced-depth search at PV nodes of depth 3 or more when no hash move is found."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "Tightens alpha and beta against root ply mate bounds in both main and quiescence search."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Extensions",
+      "group": "Search",
+      "implementation": "Extends checks, pawn pushes to the seventh rank, recaptures, and single legal replies by one ply."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "Orders captures and promotions by static exchange evaluation in both main search and quiescence."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killer Moves",
+      "group": "Ordering",
+      "implementation": "Tracks two quiet killer moves per ply for beta cutoffs."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Packed 18-byte Zobrist transposition table with replacement priority favoring depth, age, and PV nodes."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash",
+      "group": "Tables",
+      "implementation": "32,768-entry pawn hash table caching opening/endgame pawn scores and passed-pawn masks."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Opening-to-endgame phase interpolation modeled on Fruit 2.1, covering PSTs, mobility, pawn structure, and king safety."
+    }
+  ]
+}
