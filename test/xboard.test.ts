@@ -47,14 +47,14 @@ describe("uciToSan", () => {
 describe("xboardLines", () => {
   it("sends the moves and a protocol 1 engine's depth, with the side to move", () => {
     const { lines, white } = xboardLines("startpos moves e2e4 e7e5 g1f3", "depth", "6");
-    assert.deepEqual(lines, ["xboard", "protover 2", "sd 99", "easy", "post", "new", "force", "e2e4", "e7e5", "g1f3",
-      "level 0 1440 0", "time 8640000", "otim 8640000", "depth 6", "go"]);
+    assert.deepEqual(lines, ["xboard", "protover 2", "easy", "post", "new", "force", "e2e4", "e7e5", "g1f3",
+      "level 0 1440 0", "time 8640000", "otim 8640000", "sd 6", "depth 6", "go"]);
     assert.equal(white, false);
   });
   it("sets a FEN by setboard, and its side to move", () => {
     const { lines, white } = xboardLines("fen 7k/8/6K1/8/8/8/8/R7 b - - 0 1 moves h8g8", "sd", "4");
     assert.ok(lines.includes("setboard 7k/8/6K1/8/8/8/8/R7 b - - 0 1"));
-    assert.ok(!lines.includes("sd 99"));
+    assert.ok(!lines.includes("depth 4"));
     assert.equal(lines.at(-2), "sd 4");
     assert.equal(white, true);
   });

@@ -272,10 +272,7 @@ export function xboardLines(
   depth: string,
   opts: XboardLineOpts = {},
 ): { lines: string[]; white: boolean; board: Board } {
-  const lines = ["xboard", "protover 2"];
-  // the shim probes sd on a protocol 1 engine, the one kind that refuses it
-  if (depthCommand === "depth") lines.push("sd 99");
-  lines.push("easy", "post", "new", "force");
+  const lines = ["xboard", "protover 2", "easy", "post", "new", "force"];
   const words = position.split(/\s+/);
   let board = boardStartpos();
   let i = 1;
@@ -314,6 +311,9 @@ export function xboardLines(
       if (coords) boardApply(board, coords.from, coords.to, coords.promo);
     }
   }
-  lines.push("level 0 1440 0", "time 8640000", "otim 8640000", `${depthCommand} ${depth}`, "go");
+  lines.push("level 0 1440 0", "time 8640000", "otim 8640000", `sd ${depth}`);
+  // the shim gives `depth N` after an engine refuses `sd N`
+  if (depthCommand === "depth") lines.push(`depth ${depth}`);
+  lines.push("go");
   return { lines, white: board.white, board };
 }

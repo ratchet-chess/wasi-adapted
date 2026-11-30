@@ -113,7 +113,7 @@
  
 +#ifdef __wasi__
 +  /* UCI over WASI: take stdin and stdout for the XBoard shim before main sets ofp = stdout */
-+  uci_xboard_start(&(uci_xboard_engine){ "GNU Chess 5.07", "Chua Kong Sian, Stuart Cracraft, Lukas Geyer, Simon Waters", 0, xboard_line });
++  uci_xboard_start(&(uci_xboard_engine){ "GNU Chess 5.07", "Chua Kong Sian, Stuart Cracraft, Lukas Geyer, Simon Waters", UCI_XBOARD_BUDGET, xboard_line });
 +#endif
 +
    progname = argv[0]; /* Save in global for cmd_usage */
