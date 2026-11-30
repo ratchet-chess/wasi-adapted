@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { buildAdaptedMeta, buildMetaBundle, parsePin } from "../tools/meta.ts";
+import { archiveSource, buildAdaptedMeta, buildMetaBundle, parsePin, type PinFields } from "../tools/meta.ts";
 
 function withTempFolder(fn: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), "wasi-adapted-meta-"));
@@ -100,6 +100,93 @@ describe("parsePin for an archive", () => {
       assert.equal(upstream.sha256, "ab".repeat(32));
       assert.equal(upstream.commit, undefined);
       assert.match(meta.fidelity?.referenceOf ?? "", /release archive \(sha256 abababababab\)/);
+    });
+  });
+});
+
+describe("archiveSource", () => {
+  const pin = (url: string, extra: Partial<PinFields> = {}): PinFields => ({
+    url,
+    sha256: "ab".repeat(32),
+    license: "MIT",
+    compare: "positions",
+    module: "engine.wasm",
+    ...extra,
+  });
+
+  it("names a Wayback capture's site, file and date", () => {
+    const s = archiveSource(pin("https://web.archive.org/web/20020206050500id_/http://gully.borriss.com/g2.tgz"), "C");
+    assert.equal(s.label, "g2.tgz from gully.borriss.com");
+    assert.match(s.note, /the C source, as the Wayback Machine captured it on 2002-02-06$/);
+  });
+
+  it("names a Debian snapshot's date", () => {
+    const s = archiveSource(
+      pin("https://snapshot.debian.org/archive/debian/20080218T000000Z/pool/main/d/dreamchess/dreamchess_0.2.0.orig.tar.gz"),
+    );
+    assert.equal(s.label, "dreamchess_0.2.0.orig.tar.gz from Debian");
+    assert.match(s.note, /snapshot archive held it on 2008-02-18$/);
+  });
+
+  it("names a shar pin's newsgroup and issues", () => {
+    const s = archiveSource(
+      pin("https://archive.org/download/usenet-comp/comp.sources.games.mbox.zip", {
+        shar: "v03i038 v03i039",
+        mbox: "comp.sources.games.mbox",
+      }),
+      "C",
+    );
+    assert.equal(s.label, "comp.sources.games v03i038, v03i039");
+    assert.match(s.note, /^Usenet postings of the C source as shell archives/);
+  });
+
+  it("names any other archive's file and host", () => {
+    assert.equal(archiveSource(pin("https://ftp.gnu.org/gnu/chess/gnuchess-5.07.tar.gz")).label, "gnuchess-5.07.tar.gz from ftp.gnu.org");
+  });
+});
+
+describe("buildAdaptedMeta's protocol, credits, sources and hardware", () => {
+  it("takes the protocol from the pin and credits the archive that kept the source", () => {
+    withTempFolder((dir) => {
+      writeFileSync(
+        join(dir, "pin"),
+        `url=https://web.archive.org/web/20060519210948id_/http://www.tgreiner.net:80/amy-0.8.7.tar.gz\nsha256=${"ab".repeat(32)}\nlicense=GPL-2.0-or-later\ncompare=positions\nmodule=amy.wasm\nnative=xboard`,
+      );
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta()));
+      const { meta } = buildAdaptedMeta(dir, dir);
+      assert.equal(meta.protocol, "xboard");
+      assert.equal(meta.sources[0].label, "amy-0.8.7.tar.gz from www.tgreiner.net");
+      assert.deepEqual(meta.credits?.map((c) => c.name), ["Internet Archive's Wayback Machine"]);
+    });
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta()));
+      const { meta } = buildAdaptedMeta(dir, dir);
+      assert.equal(meta.protocol, "uci");
+      assert.equal(meta.credits, undefined);
+    });
+  });
+
+  it("appends the sidecar's sources, credits and hardware, and rejects malformed entries", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      const record = { label: "release", url: "https://www.tuhs.org/x.tar.gz", role: "record", sha256: "cd".repeat(32) };
+      const hardware = [{ platform: "VAX 8650", speed: "about 500 nodes per second" }];
+      const credits = [{ name: "A keeper", role: "kept the tape" }];
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ sources: [record], hardware, credits })));
+      const { meta } = buildAdaptedMeta(dir, dir);
+      assert.deepEqual(meta.sources.at(-1), record);
+      assert.deepEqual(meta.hardware, hardware);
+      assert.deepEqual(meta.credits?.map((c) => c.name), ["The Unix Heritage Society", "A keeper"]);
+
+      for (const [field, value] of [
+        ["sources", [{ ...record, role: "mirror" }]],
+        ["hardware", [{ platform: "VAX 8650" }]],
+        ["credits", [{ name: "A keeper" }]],
+      ] as const) {
+        writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ [field]: value })));
+        assert.throws(() => buildAdaptedMeta(dir, dir), new RegExp(`invalid ${field} entry`));
+      }
     });
   });
 });

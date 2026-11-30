@@ -49,12 +49,28 @@ export interface CpwFeature {
   landmark?: boolean;
 }
 
+/** a person or archive that kept or made available what the build is made from */
+export interface CreditEntry {
+  name: string;
+  role: string;
+  url?: string;
+}
+
+/** a machine the program ran on in its period, with its speed as a source states it */
+export interface HardwareEntry {
+  platform: string;
+  speed: string;
+}
+
 export interface ProbeHint {
   depths: number[];
   defaultDepth: number;
 }
 
 export type EvalType = "hce" | "nnue" | "hybrid";
+
+/** the protocol the engine itself speaks; the module speaks UCI either way, through the XBoard shim for `xboard` */
+export type Protocol = "uci" | "xboard";
 
 export interface EngineMeta {
   kind: "adapted";
@@ -63,6 +79,7 @@ export interface EngineMeta {
   historical?: boolean;
   /** evaluation paradigm */
   eval?: EvalType;
+  protocol: Protocol;
   /** the engine's name as its authors write it, without the version: "Black Marlin", "pawnocchio" */
   name: string;
   /** the upstream version the folder adapts, as its authors write it: "9.0", "III" */
@@ -75,8 +92,10 @@ export interface EngineMeta {
   originalLicense?: string;
   originalLicenseNote?: string;
   sources: ExternalSource[];
+  credits?: CreditEntry[];
   cpwPage?: string;
   blurb: string;
+  hardware?: HardwareEntry[];
   results?: HistoricalResult[];
   fidelity?: FidelitySummary;
   features: CpwFeature[];
@@ -96,6 +115,12 @@ export interface PinFields {
   nodes?: string;
   gate?: string;
   module: string;
+  /** `xboard` for an engine the module drives through the XBoard shim */
+  native?: string;
+  /** the Usenet issues a shar pin unpacks, such as `v03i038 v03i039` */
+  shar?: string;
+  /** the mbox inside the archive that holds the shar issues */
+  mbox?: string;
 }
 
 interface SidecarMeta {
@@ -110,8 +135,12 @@ interface SidecarMeta {
   originalLanguage?: string;
   originalLicenseNote?: string;
   upstreamTag?: string;
+  /** sources beyond the pin's, such as the archive a mirror was proven against */
+  sources?: ExternalSource[];
+  credits?: CreditEntry[];
   cpwPage?: string;
   blurb: string;
+  hardware?: HardwareEntry[];
   results?: HistoricalResult[];
   fidelityNotes?: string;
   features: CpwFeature[];
@@ -123,6 +152,7 @@ const isNonEmptyStr = (x: unknown): x is string => typeof x === "string" && x.tr
 const GROUPS = new Set(["Board", "Search", "Ordering", "Evaluation", "Tables"]);
 const RESULT_KINDS = new Set(["tournament", "match", "rating"]);
 const EVAL_TYPES = new Set(["hce", "nnue", "hybrid"]);
+const SOURCE_ROLES = new Set(["source", "archive", "emulator", "record", "upstream", "cpw"]);
 const SIDECAR_KEYS = new Set([
   "name",
   "version",
@@ -135,8 +165,11 @@ const SIDECAR_KEYS = new Set([
   "originalLanguage",
   "originalLicenseNote",
   "upstreamTag",
+  "sources",
+  "credits",
   "cpwPage",
   "blurb",
+  "hardware",
   "results",
   "fidelityNotes",
   "features",
@@ -187,6 +220,9 @@ export function parsePin(path: string): PinFields {
     nodes: fields.nodes,
     gate: fields.gate,
     module: fields.module,
+    ...(fields.native ? { native: fields.native } : {}),
+    ...(fields.shar ? { shar: fields.shar } : {}),
+    ...(fields.mbox ? { mbox: fields.mbox } : {}),
   };
 }
 
@@ -202,6 +238,95 @@ function upstreamTreeUrl(url: string, commit: string): string {
   if (clean.includes("bitbucket.org/")) return `${clean}/src/${commit}`;
   if (clean.includes("codeberg.org/")) return `${clean}/src/commit/${commit}`;
   return clean;
+}
+
+/** the date of a 14-digit Wayback or Debian snapshot timestamp, as YYYY-MM-DD */
+function stampDate(stamp: string): string {
+  return `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}`;
+}
+
+/**
+ * The label and note of an archive pin's source: what the archive is and where it was kept. A Wayback capture names
+ * the site and the capture's date, a Debian snapshot its date, and a shar pin the newsgroup and its issues.
+ */
+export function archiveSource(pin: PinFields, language?: string): { label: string; note: string } {
+  const of = language ? `the ${language} source` : "the source";
+  const url = new URL(pin.url);
+  const file = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() ?? url.hostname);
+  if (pin.shar) {
+    const group = (pin.mbox ?? file).replace(/\.mbox$/, "");
+    return {
+      label: `${group} ${pin.shar.trim().split(/\s+/).join(", ")}`,
+      note: `Usenet postings of ${of} as shell archives, unpacked from the newsgroup's mbox in ${file}`,
+    };
+  }
+  const wayback = /^\/web\/(\d{14})[a-z_]*\/(.+)$/.exec(url.pathname);
+  if (url.hostname === "web.archive.org" && wayback) {
+    const orig = new URL(/^[a-z]+:\/\//.test(wayback[2]) ? wayback[2] : `http://${wayback[2]}`);
+    return {
+      label: `${file} from ${orig.hostname}`,
+      note: `Release archive of ${of}, as the Wayback Machine captured it on ${stampDate(wayback[1])}`,
+    };
+  }
+  const snapshot = /^\/archive\/[^/]+\/(\d{8})T/.exec(url.pathname);
+  if (url.hostname === "snapshot.debian.org" && snapshot) {
+    return {
+      label: `${file} from Debian`,
+      note: `Debian's copy of the release archive of ${of}, as its snapshot archive held it on ${stampDate(snapshot[1])}`,
+    };
+  }
+  return { label: `${file} from ${url.hostname}`, note: `Release archive of ${of}` };
+}
+
+/** the archives that kept a source, credited by the host that serves it; an author's own site is not listed */
+const KEEPERS: { test: (u: URL) => boolean; credit: CreditEntry }[] = [
+  {
+    test: (u) => u.hostname === "web.archive.org",
+    credit: { name: "Internet Archive's Wayback Machine", role: "kept the release archive", url: "https://web.archive.org/" },
+  },
+  {
+    test: (u) => u.hostname === "archive.org",
+    credit: { name: "Internet Archive", role: "keeps the archive", url: "https://archive.org/" },
+  },
+  {
+    test: (u) => u.hostname === "snapshot.debian.org",
+    credit: { name: "Debian's snapshot archive", role: "kept Debian's copy of the release", url: "https://snapshot.debian.org/" },
+  },
+  {
+    test: (u) => u.hostname === "www.ibiblio.org",
+    credit: { name: "ibiblio", role: "keeps the archive", url: "https://www.ibiblio.org/" },
+  },
+  {
+    test: (u) => u.hostname === "www.tuhs.org",
+    credit: { name: "The Unix Heritage Society", role: "keeps the Unix distributions", url: "https://www.tuhs.org/" },
+  },
+  {
+    test: (u) => u.hostname === "github.com" && u.pathname.startsWith("/dspinellis/unix-history-repo"),
+    credit: {
+      name: "Diomidis Spinellis's Unix History Repository",
+      role: "the Unix releases as git history",
+      url: "https://github.com/dspinellis/unix-history-repo",
+    },
+  },
+];
+
+/** the keepers of `sources`, then `extra`, each name once */
+function creditsOf(sources: ExternalSource[], extra: CreditEntry[] = []): CreditEntry[] {
+  const out: CreditEntry[] = [];
+  const add = (c: CreditEntry) => {
+    if (!out.some((o) => o.name === c.name)) out.push(c);
+  };
+  for (const s of sources) {
+    let u: URL;
+    try {
+      u = new URL(s.url);
+    } catch {
+      continue;
+    }
+    for (const k of KEEPERS) if (k.test(u)) add(k.credit);
+  }
+  for (const c of extra) add(c);
+  return out;
 }
 
 function assertOptStr(obj: Record<string, unknown>, key: string, path: string): void {
@@ -257,6 +382,39 @@ function parseSidecar(path: string): SidecarMeta {
         !RESULT_KINDS.has(r.kind)
       ) {
         throw new Error(`${path}: invalid results entry`);
+      }
+    }
+  }
+  if (raw.sources !== undefined) {
+    if (!Array.isArray(raw.sources)) throw new Error(`${path}: sources must be an array`);
+    for (const x of raw.sources) {
+      if (
+        !isRecord(x) ||
+        !isNonEmptyStr(x.label) ||
+        !isNonEmptyStr(x.url) ||
+        typeof x.role !== "string" ||
+        !SOURCE_ROLES.has(x.role) ||
+        (x.sha256 !== undefined && !(typeof x.sha256 === "string" && /^[0-9a-f]{64}$/.test(x.sha256))) ||
+        (x.commit !== undefined && !isNonEmptyStr(x.commit)) ||
+        (x.note !== undefined && !isNonEmptyStr(x.note))
+      ) {
+        throw new Error(`${path}: invalid sources entry`);
+      }
+    }
+  }
+  if (raw.credits !== undefined) {
+    if (!Array.isArray(raw.credits)) throw new Error(`${path}: credits must be an array`);
+    for (const c of raw.credits) {
+      if (!isRecord(c) || !isNonEmptyStr(c.name) || !isNonEmptyStr(c.role) || (c.url !== undefined && !isNonEmptyStr(c.url))) {
+        throw new Error(`${path}: invalid credits entry`);
+      }
+    }
+  }
+  if (raw.hardware !== undefined) {
+    if (!Array.isArray(raw.hardware)) throw new Error(`${path}: hardware must be an array`);
+    for (const h of raw.hardware) {
+      if (!isRecord(h) || !isNonEmptyStr(h.platform) || !isNonEmptyStr(h.speed)) {
+        throw new Error(`${path}: invalid hardware entry`);
       }
     }
   }
@@ -375,9 +533,9 @@ export function buildAdaptedMeta(
   const pin = parsePin(pinPath);
   const sidecar = parseSidecar(sidecarPath);
 
-  const label = sidecar.upstreamTag
-    ? `${repoShortName(pin.url)} (${sidecar.upstreamTag})`
-    : repoShortName(pin.url);
+  const tagSuffix = sidecar.upstreamTag ? ` (${sidecar.upstreamTag})` : "";
+  const label = `${repoShortName(pin.url)}${tagSuffix}`;
+  const archive = pin.commit ? undefined : archiveSource(pin, sidecar.originalLanguage);
 
   const fidelityStatus: FidelitySummary["status"] = pin.gate ? "matched" : "exact";
   const fidelityHeadline =
@@ -402,6 +560,7 @@ export function buildAdaptedMeta(
     buildBasis: "adapted-from-code",
     ...(sidecar.historical ? { historical: true } : {}),
     ...(sidecar.eval ? { eval: sidecar.eval } : {}),
+    protocol: pin.native === "xboard" ? "xboard" : "uci",
     name: sidecar.name,
     version: sidecar.version,
     date: sidecar.date,
@@ -421,11 +580,11 @@ export function buildAdaptedMeta(
             note: sidecar.originalLanguage ? `Upstream ${sidecar.originalLanguage} source` : "Upstream source",
           }
         : {
-            label,
+            label: `${archive!.label}${tagSuffix}`,
             url: pin.url,
             role: "archive",
             sha256: pin.sha256,
-            note: sidecar.originalLanguage ? `Release archive of the ${sidecar.originalLanguage} source` : "Release archive",
+            note: archive!.note,
           },
       {
         label: `${repoShortName(REPO_URL)} (adapted/${slug})`,
@@ -433,14 +592,19 @@ export function buildAdaptedMeta(
         role: "source",
         note: "UCI over WASI adaptation patches and build script",
       },
+      ...(sidecar.sources ?? []),
     ],
     ...(sidecar.cpwPage ? { cpwPage: sidecar.cpwPage } : {}),
     blurb: sidecar.blurb,
+    ...(sidecar.hardware?.length ? { hardware: sidecar.hardware } : {}),
     ...(sidecar.results?.length ? { results: sidecar.results } : {}),
     fidelity,
     features: sidecar.features,
     ...(sidecar.probe ? { probe: sidecar.probe } : {}),
   };
+
+  const credits = creditsOf(meta.sources, sidecar.credits);
+  if (credits.length > 0) meta.credits = credits;
 
   const cpwChecked = checkCpwKeys(root, meta, slug);
   const text = JSON.stringify(meta, null, 2);
