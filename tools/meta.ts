@@ -111,6 +111,8 @@ export interface EngineMeta {
   features: CpwFeature[];
   probe?: ProbeHint;
   goForms?: GoForms;
+  /** what the engine as released does wrong where a GUI sees it, which the module keeps: one sentence each */
+  knownIssues?: string[];
 }
 
 export interface PinFields {
@@ -157,6 +159,7 @@ interface SidecarMeta {
   features: CpwFeature[];
   probe?: ProbeHint;
   goForms?: GoForms;
+  knownIssues?: string[];
 }
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -187,6 +190,7 @@ const SIDECAR_KEYS = new Set([
   "features",
   "probe",
   "goForms",
+  "knownIssues",
 ]);
 const LEAK_PATTERNS = [/<artifacts>/i, /\/mnt\//, /\/home\//, /\/work\//, /downloads\//];
 /** this repo's public home, which a package's sources link to */
@@ -455,6 +459,11 @@ function parseSidecar(path: string): SidecarMeta {
       }
     }
   }
+  if (raw.knownIssues !== undefined) {
+    if (!Array.isArray(raw.knownIssues) || raw.knownIssues.length === 0 || !raw.knownIssues.every(isNonEmptyStr)) {
+      throw new Error(`${path}: knownIssues must be a list of sentences`);
+    }
+  }
   if (!Array.isArray(raw.features) || raw.features.length < 8 || raw.features.length > 15) {
     throw new Error(`${path}: features must have 8-15 CPW entries`);
   }
@@ -625,6 +634,7 @@ export function buildAdaptedMeta(
     features: sidecar.features,
     ...(sidecar.probe ? { probe: sidecar.probe } : {}),
     ...(sidecar.goForms ? { goForms: sidecar.goForms } : {}),
+    ...(sidecar.knownIssues ? { knownIssues: sidecar.knownIssues } : {}),
   };
 
   const credits = creditsOf(meta.sources, sidecar.credits);

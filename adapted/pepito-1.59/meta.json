@@ -21,6 +21,9 @@
       "kind": "tournament"
     }
   ],
+  "knownIssues": [
+    "Its `position fen` reads the moves after a FEN only when the FEN has four fields; after a six-field FEN it drops them, searches the FEN's own position, and so plays illegal moves in a game that starts from a FEN."
+  ],
   "features": [
     {
       "key": "Rotated_Bitboards",

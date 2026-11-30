@@ -18,6 +18,9 @@
   "cpwPage": "GNU_Chess",
   "blurb": "GNU Chess 4.0.pl79 is the September 1998 patchlevel 79 release of the Free Software Foundation's fourth-generation C engine, evolved from John Stanback's SCP and Hans Eric Sandström's table-driven move generator through years of contributions led by Stuart Cracraft and Chua Kong Sian. Compiled from its XBoard target (gnuchessx), it searches with iterative deepening, aspiration windows, null move pruning, marginal forward pruning, unlimited capture quiescence, killers, history, a transposition table with aging, and a static evaluation cache. Adapted to UCI over WASI through the XBoard shim.",
   "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of the Makefile's gnuchessx target (-DNONDSP -DXBOARD). The engine keeps its XBoard protocol-1 command loop behind helper/uci_xboard.c with UCI_XBOARD_EDIT for FEN positions, embeds the English strings from misc/gnuchess.lang in memory, polls uci_xboard_poll() in ElapsedTime in place of FIONREAD, parses one-line depth commands, and rewrites second-precision thinking output and mate scores to standard XBoard form. Both builds apply a two-line build fix replacing `extern int errno;` with <errno.h> for modern glibc. Because native gnuchessx prompts for depth on a second line while tools/xboard.ts sends `depth N` on one line, the comparison uses a gate parsing one-line `depth N` in both builds. No opening book or persistent hash file.",
+  "knownIssues": [
+    "It plans at least a second for a move, so it overruns a fast clock once the clock runs low: at 60+0.6 it can lose on time late in a game."
+  ],
   "features": [
     {
       "key": "Table-driven_Move_Generation",

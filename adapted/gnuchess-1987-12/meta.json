@@ -44,6 +44,10 @@
       "kind": "match"
     }
   ],
+  "knownIssues": [
+    "It always promotes to a queen and reads no promotion piece, so an opponent's underpromotion reaches it as a queen's promotion and its board then differs from the game's.",
+    "It ends its program once a game reaches 240 plies, so in a longer game the module stops answering."
+  ],
   "features": [
     {
       "key": "Mailbox",

@@ -35,6 +35,9 @@
       "speed": "16 MHz"
     }
   ],
+  "knownIssues": [
+    "Past 470 plies its move store is full: it ends the game, and the module plays no further move."
+  ],
   "features": [
     {
       "key": "Table-driven_Move_Generation",

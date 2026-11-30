@@ -206,6 +206,21 @@ describe("buildAdaptedMeta's goForms", () => {
   });
 });
 
+describe("buildAdaptedMeta's knownIssues", () => {
+  it("emits a list of sentences, and rejects any other", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      const knownIssues = ["It resigns with bestmove 0000."];
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ knownIssues })));
+      assert.deepEqual(buildAdaptedMeta(dir, dir).meta.knownIssues, knownIssues);
+      for (const bad of [[], "It resigns.", [""], [3]]) {
+        writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ knownIssues: bad })));
+        assert.throws(() => buildAdaptedMeta(dir, dir), /knownIssues/);
+      }
+    });
+  });
+});
+
 describe("buildAdaptedMeta", () => {
   it("builds valid EngineMeta and rejects invalid sidecars or private path leaks", () => {
     withTempFolder((dir) => {

@@ -13,6 +13,10 @@
   "cpwPage": "Pulse",
   "blurb": "Pulse 1.7.1 is the November 2019 release of Phokham Nonava's MIT-licensed didactic engine, written in Java and C++ with the same features in each and kept small so that its code reads clearly. It pairs a 0x88 board with bitboard piece lists and a pseudo-legal move generator with an alpha-beta search under iterative deepening, root moves reordered by each iteration's scores, MVV-LVA ordering, a quiescence search, draw detection, and an evaluation of material and mobility. Adapted to UCI over WASI from its C++ edition, with its search and timer threads run on the UCI thread and the C poll helper.",
   "fidelityNotes": "Single-threaded wasm32-wasip1 build of the C++ edition on the C poll helper: the search runs inside the engine's go, the helper is polled every 1024 nodes, and the deadline of its timer thread is read there; the end of input is a quit, where std::cin throws. It is built on wasm exception handling, because the engine throws on input it cannot parse. Its timer ends a clock search at the end of an iteration, natively and here. The native timer never ends a movetime search, which runs until a stop; under the guard, a movetime search ends at its deadline, the one edit beyond how the search hears its input. It has no bench, so it is compared over a position file at depth 6.",
+  "knownIssues": [
+    "It ends a clocked search only between iterations, so a move can run well past the time it planned.",
+    "With less than about 1.05 seconds left its time budget wraps around as an unsigned number, and the search has no time limit."
+  ],
   "features": [
     {
       "key": "0x88",

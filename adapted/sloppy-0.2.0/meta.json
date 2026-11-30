@@ -14,6 +14,9 @@
   "cpwPage": "Sloppy",
   "blurb": "Sloppy 0.2.0 is Ilari Pihlajisto's February 2008 C bitboard engine, built on Pradyumna Kannan's minimized magic bitboards with a strictly legal move generator. It pairs PVS, null-move pruning, futility pruning, late-move reductions, internal iterative deepening and mate distance pruning with a Fruit 2.1-inspired tapered evaluation and pawn hash table. Adapted to UCI over WASI through the XBoard shim.",
   "fidelityNotes": "Plain wasm32-wasip1 build speaking UCI through the XBoard shim (helper/uci_xboard.c) and the C poll helper. Dynamic Scorpio bitbase loading, config/log/book file access, and threaded perft are disabled under __wasi__, matching a native build run without external config, book, or bitbase files; both builds run with the default 32 MB transposition table and are compared at fixed depth over positions.txt.",
+  "knownIssues": [
+    "It resigns when its search sees mate against it, and UCI has no resignation, so the module answers `bestmove 0000` there."
+  ],
   "features": [
     {
       "key": "Magic_Bitboards",
