@@ -1,0 +1,18 @@
+# EXchess 5.01 beta, by Daniel C. Homan (2006-01-29). license.txt is the GNU General Public License, version 2,
+# and readme.txt and the source headers release EXchess under the GNU Public License. mt19937.c is LGPL-2.0-or-later.
+# The Windows-only Crafty interrupt code inside #elif BORLAND is not compiled on Unix or WASI, and FLTK_GUI is 0.
+# No git repo holds 5.01b; this is the Wayback Machine's archive of EXchess_v5.01beta_source.tar.gz.
+url=https://web.archive.org/web/20060616002658id_/http://personal.denison.edu/~homand/EXchess_files/EXchess_v5.01beta_source.tar.gz
+sha256=75f9ae76a348d2112b9c1c1d7ec4448e16a16022f4253a77281c664c809c37a9
+dir=EXchess_v5.01beta_source
+license=GPL-2.0-or-later
+module=exchess.wasm
+# Speaks XBoard protocol 1 over C++ iostreams with no bench and no built-in sd/depth command. The module speaks UCI
+# through the XBoard shim (helper/uci_xboard.c) via streambuf wrappers on cin/cout and adds a guarded sd handler.
+# Both builds play EXchess's built-in defaults (no search.par/score.par/book). The gate adds sd to the native build,
+# avoids the 4-byte castle[4] buffer overflow in parse_command, and widens tree_search::start_time to long so LP64
+# GetTime() - start_time does not immediately time out on x86-64 (int and long are both 32-bit in the module).
+compare=positions
+go="depth 6"
+native=xboard
+gate=sd.patch

@@ -1,0 +1,89 @@
+{
+  "name": "EXchess",
+  "version": "5.01b",
+  "historical": true,
+  "eval": "hce",
+  "date": "2006-01-29",
+  "year": 2006,
+  "originalAuthors": [
+    "Daniel C. Homan"
+  ],
+  "originalLanguage": "C++",
+  "cpwPage": "EXchess",
+  "blurb": "EXchess 5.01 beta is the January 2006 GPL release of Daniel C. Homan's experimental C++ chess engine, built in console mode without its optional FLTK GUI. It combines an 8x8 board and piece lists with Principal Variation Search inside narrow aspiration windows, null-move pruning with mate-threat extensions, internal iterative deepening, fractional search extensions, futility pruning, razoring, quiescence search, and a two-tier transposition table. Its evaluation uses four game stages, a pawn hash table, king safety and outpost scoring, and optional TD-Leaf parameter learning. Adapted to UCI over WASI through the XBoard shim via C++ streambuf wrappers on cin and cout.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build using the XBoard shim: EXchess keeps its XBoard protocol 1 command loop, with custom streambuf wrappers routing std::cin and std::cout through uci_xboard_in and uci_xboard_out and inter() polling uci_xboard_poll(). Guarded edits add XBoard sd N handling so UCI go depth N terminates at the requested depth, convert EXchess mate scores in thinking lines to XBoard's 100000+N convention, rename union move under C++11 libc++, and size setboard's FEN token buffers safely. Without search.par, score.par, or an opening book file, both builds use EXchess's built-in defaults; the comparison applies sd.patch as a gate so the native build also honors sd N, safe setboard buffers, and a long start_time matching GetTime() on LP64 x86-64.",
+  "features": [
+    {
+      "key": "8x8_Board",
+      "label": "8x8 Board & Piece Lists",
+      "group": "Board",
+      "implementation": "A 64-square board array paired with per-side, per-piece-type piece lists and precomputed check-ray tables."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal Variation Search with null-window scouts after the first move and triangular PV tracking."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "Root search starts with a +/-25 window around the previous iteration's score and widens on fail-high or fail-low."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Adaptive Null Move",
+      "group": "Search",
+      "implementation": "Null-move pruning with R = 2 (increased to R = 3 at depth >= 6 plies), skipped in check or low material, triggering mate-threat extensions."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "Searches two plies shallower to obtain a hash move whenever no hash move is available above depth 2."
+    },
+    {
+      "key": "Extensions#FractionalExtensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Fractional depth units (UNIT_DEPTH = 64) extending checks, single check replies, recaptures, mate threats, and advanced pawn pushes."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning & Razoring",
+      "group": "Search",
+      "implementation": "Frontier and pre-frontier static evaluation checks prune hopeless moves or reduce search depth by one ply."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Delta-pruned capture search using static exchange evaluation to settle tactical positions at the horizon."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE (Swap)",
+      "group": "Ordering",
+      "implementation": "Static exchange evaluation scores captures in move ordering and filters losing captures in quiescence."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Two-Tier Transposition Table",
+      "group": "Tables",
+      "implementation": "Two-slot bucket table pairing depth/generation-preferred replacement in the first slot with always-replace in the second."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash Table",
+      "group": "Tables",
+      "implementation": "Always-replace pawn structure table caching pawn scores, open/half-open files, passed pawns, outposts, and king-shelter defects."
+    },
+    {
+      "key": "Temporal_Difference_Learning",
+      "label": "TD-Leaf Evaluation Learning",
+      "group": "Evaluation",
+      "implementation": "Supports temporal-difference learning over evaluation weights and four-stage piece-square tables."
+    }
+  ]
+}

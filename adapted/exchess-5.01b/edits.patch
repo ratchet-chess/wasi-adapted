@@ -1,0 +1,156 @@
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -12,6 +12,11 @@
+ #include <csignal>
+ #include <fstream>
+ using namespace std;
++#ifdef __wasi__
++/* UCI over WASI: libc++ requires C++11, where std::move collides with EXchess's union move */
++#include <ctime>
++#define move exchess_move
++#endif
+ 
+ #include "define.h"
+ #include "chess.h"
+@@ -41,6 +46,52 @@
+ #include "main.h"
+ #include "hash.h"
+ #include "extern.h"
++#ifdef __wasi__
++/* UCI over WASI: route cin/cout through the XBoard shim without macro-renaming stdio inside the unity build */
++#define UCI_XBOARD_SHIM
++#include "uci_xboard.h"
++static int xboard_sd = MAXD - 2;
++static int xboard_line(const char *line, char *out, size_t size)
++{
++  int d, n;
++  long v, t, nodes;
++  if (sscanf(line, " %d %ld %ld %ld%n", &d, &v, &t, &nodes, &n) == 4) {
++    if (v >= MATE / 2) v = 100000 + (MATE - v + 1) / 2;
++    else if (v <= -MATE / 2) v = -100000 - (MATE + v + 1) / 2;
++    snprintf(out, size, "%d %ld %ld %ld%s", d, v, t, nodes, line + n);
++    return 1;
++  }
++  return 0;
++}
++struct xboard_inbuf : std::streambuf {
++  char ch;
++  int underflow() {
++    if (gptr() < egptr()) return (unsigned char)*gptr();
++    int c = fgetc(uci_xboard_in);
++    if (c == EOF) return traits_type::eof();
++    ch = (char)c;
++    setg(&ch, &ch, &ch + 1);
++    return (unsigned char)ch;
++  }
++};
++struct xboard_outbuf : std::streambuf {
++  int overflow(int c) {
++    if (c != EOF) {
++      fputc(c, uci_xboard_out);
++      if (c == '\n') fflush(uci_xboard_out);
++    }
++    return c;
++  }
++  std::streamsize xsputn(const char *s, std::streamsize n) {
++    std::streamsize r = (std::streamsize)fwrite(s, 1, (size_t)n, uci_xboard_out);
++    if (memchr(s, '\n', (size_t)n)) fflush(uci_xboard_out);
++    return r;
++  }
++  int sync() { return fflush(uci_xboard_out) == 0 ? 0 : -1; }
++};
++static xboard_inbuf xboard_cin_buf;
++static xboard_outbuf xboard_cout_buf;
++#endif
+ 
+ int display_board = 0;
+ int input_test = 0;
+@@ -76,6 +121,13 @@
+ 
+ int main(int argc, char *argv[])
+ {
++#ifdef __wasi__
++  /* UCI over WASI: attach the XBoard shim before any output and redirect cin/cout */
++  static const uci_xboard_engine xboard_eng = { "EXchess 5.01b", "Daniel C. Homan", UCI_XBOARD_SETBOARD, xboard_line };
++  uci_xboard_start(&xboard_eng);
++  cin.rdbuf(&xboard_cin_buf);
++  cout.rdbuf(&xboard_cout_buf);
++#endif
+   char mstring[10];
+   move hint;
+   xboard = 0; game.ts.ponder = 0; ics = 0; shout_book = 0;
+@@ -255,7 +307,12 @@
+     game.pos.allmoves(&game.movelist, &game.ts);     // find legal moves
+ 
+     if(game.p_side == game.pos.wtm || game.over) {
++#ifdef __wasi__
++      /* UCI over WASI: exit cleanly at the end of input */
++      if(!command_parse) { if(!(cin >> response)) break; }
++#else
+       if(!command_parse) cin >> response;      // get the command
++#endif
+       if(logging) logfile << response << "\n";
+       if((game.ts.last_ponder || game.ts.analysis_mode) && UNIX) cout << "\n";       
+       parse_command();      // parse it
+@@ -672,7 +729,15 @@
+    { game.p_side = 1; if(!game.ts.analysis_mode) { game.both = 0; game.book = 1; game.learn_bk = BOOK_LEARNING; }
+      game.T = 1; game.mttc = game.omttc; game.learn_count = 0; game.learned = 0; game.ts.no_book = 0;
+      game.td_learning = SCORE_LEARNING;
+-     game.over = 0; game.setboard(i_pos, 'w', "KQkq", "-"); game.timeleft = game.base*100; }
++#ifdef __wasi__
++     /* UCI over WASI: clear any depth limit from an earlier search, and accept XBoard sd N */
++     game.over = 0; game.setboard(i_pos, 'w', "KQkq", "-"); game.timeleft = game.base*100;
++     xboard_sd = MAXD - 2; }
++  else if(!strcmp(response, "sd"))
++   { cin >> xboard_sd; if(xboard_sd < 1) xboard_sd = 1; if(xboard_sd > MAXD - 2) xboard_sd = MAXD - 2; }
++#else
++     game.over = 0; game.setboard(i_pos, 'w', "KQkq", "-"); game.timeleft = game.base*100; }
++#endif
+   else if(!strcmp(response, "remove") || !strcmp(response, "takeback"))
+    { takeback(2); }
+   else if(!strcmp(response, "undo")) { takeback(1); }
+@@ -725,9 +791,17 @@
+     { cin >> rating1 >> rating2; 
+       if(logging) logfile << "--> My rating  : " << rating1 << "\n"
+                           << "--> Opp. rating: " << rating2 << "\n"; }
++#ifdef __wasi__
++  /* UCI over WASI: sized, zero-initialized FEN buffers avoid NUL overflow on KQkq and uninitialized castle reads */
++  else if(!strcmp(response, "setboard"))
++   { char sb_board[128], sb_ms, sb_castle[8] = "", sb_ep[8] = "";
++     cin >> sb_board >> sb_ms >> sb_castle >> sb_ep; game.mttc = game.omttc; game.over = 0;
++     game.setboard(sb_board, sb_ms, sb_castle, sb_ep); }
++#else
+   else if(!strcmp(response, "setboard"))
+    { cin >> inboard >> ms >> castle >> ep; game.mttc = game.omttc; game.over = 0;
+      game.setboard(inboard, ms, castle, ep); }
++#endif
+   // if command is a move
+   else { game.best = parse_move(game.pos, response);
+          if(game.best.t) { make_move(); game.T++; }
+@@ -1138,6 +1208,10 @@
+ // Function returns a 1 if a pondering session should be interrupted
+ int inter()
+ {
++#ifdef __wasi__
++  /* UCI over WASI: poll the XBoard shim for `?` (stop, movetime, or EOF) */
++  return uci_xboard_poll();
++#endif
+ #if FLTK_GUI
+   Fl::check();
+   if(abortflag) { abortflag = 0; return 1; } else { return 0; }
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -240,7 +240,13 @@
+   }
+ 
+   // Main search loop for iterative deeping
++#ifdef __wasi__
++  /* UCI over WASI: stop iterative deepening at sd N, clamping start_depth if an earlier search went deeper */
++  if(start_depth > xboard_sd) start_depth = xboard_sd;
++  for(max_ply = start_depth; max_ply <= xboard_sd && max_ply < MAXD-1; max_ply++)
++#else
+   for(max_ply = start_depth; max_ply < MAXD-1; max_ply++)
++#endif
+   {
+     n[0].pos = p;
+     node_count++;

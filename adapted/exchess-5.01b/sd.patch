@@ -1,0 +1,56 @@
+--- a/src/chess.h
++++ b/src/chess.h
+@@ -163,7 +163,8 @@
+                            //    principle continuation
+  
+   int max_ply;             // max ply of current search
+-  int start_time;          // start time of current search
++  /* the gate: match GetTime()'s long return type on LP64 x86-64 (same width as int on ILP32/wasm32) */
++  long start_time;         // start time of current search
+   int limit;               // nominal time limit of search
+   int max_limit;           // absolute time limit of search
+   int ponder;              // flag for pondering
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -47,6 +47,10 @@
+ 
+ ofstream logfile;
+ int MAX_LOGS = 100;
++#ifndef __wasi__
++/* the gate: sd limit for native comparison, since EXchess 5.01b has no sd command */
++static int gate_sd = MAXD - 2;
++#endif
+ 
+ int command_parse = 0;
+ 
+@@ -641,6 +645,16 @@
+   command_parse = 0;
+ 
+   // if the command is an instruction
+-  if(!strcmp(response, "level"))
++#ifndef __wasi__
++  if(!strcmp(response, "sd"))
++   { cin >> gate_sd; if(gate_sd < 1) gate_sd = 1; if(gate_sd > MAXD - 2) gate_sd = MAXD - 2; }
++  else if(!strcmp(response, "setboard"))
++   { char sb_board[128], sb_ms, sb_castle[8] = "", sb_ep[8] = "";
++     cin >> sb_board >> sb_ms >> sb_castle >> sb_ep; game.mttc = game.omttc; game.over = 0;
++     game.setboard(sb_board, sb_ms, sb_castle, sb_ep); }
++  else if(!strcmp(response, "level"))
++#else
++  if(!strcmp(response, "level"))
++#endif
+    { cin >> game.mttc >> basestring >> game.inc; game.base = float(atof(basestring)*60.0);
+      game.omttc = game.mttc; game.timeleft = game.base*100; }
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -305,6 +305,10 @@
+ 
+     g_last = g;
+     last_depth = max_ply;
++#ifndef __wasi__
++    /* the gate: stop at gate_sd in native comparison */
++    if(max_ply >= gate_sd) break;
++#endif
+ 
+     if((g == 0 && max_ply > MAXD-3) ||
+         ((g > (MATE>>1) || g < -(MATE>>1)) && max_ply > 2)) break;
