@@ -1,0 +1,26 @@
+--- a/eval.c
++++ b/eval.c
+@@ -127,7 +127,10 @@
+ //                    P       P   N N N       P   P N N   P N N R R R R
+         0,0,0,0,0,0,1,1,0,1,2,2,2,3,3,3,0,0,0,0,1,1,2,2,2,3,3,3,3,3,3,3 };
+ 
+-int king_shield_value[2][32] = {
++/* The comparison's gate: OFFBOARD is 32, so kings_eval reads one int past
++   king_shield_value[BLACK], whose value depends on each build's data layout;
++   entry 32 is zero in both builds */
++int king_shield_value[2][33] = {
+     {0,18,2,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+     {0,0,0,0,0,0,0,0,0,18,2,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}
+ };
+--- a/uci.c
++++ b/uci.c
+@@ -364,7 +364,8 @@
+     else if (!strncasecmp(s, "fen", 3)){
+ 	set_position(s+4); s += 4;
+ 
+-	while (*s != 'm') s++;
++	/* The comparison's gate: stop at NUL when a FEN has no moves list */
++	while (*s && *s != 'm') s++;
+     }
+ 
+     while(isspace(*s)) s++;

@@ -1,0 +1,96 @@
+{
+  "name": "Diablo",
+  "version": "0.5.1",
+  "historical": true,
+  "eval": "hce",
+  "date": "2006-10-08",
+  "year": 2006,
+  "originalAuthors": [
+    "Marcus Prewarski"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Marcus Prewarski's original source archive diablo_051_src.tgz (geocities.com/prewarski), as preserved by the Wayback Machine. Its README and every source file header put it under the GNU General Public License version 2, and COPYING holds version 2's text.",
+  "cpwPage": "Diablo",
+  "blurb": "Diablo 0.5.1 is the October 2006 C release of Marcus Prewarski's UCI chess engine, written from scratch after DrunkenMaster with architectural inspiration from Glaurung and Fruit. It uses a 16x16 mailbox/0x88 hybrid board with Glaurung-style doubly linked piece lists and computes full per-ply attack tables at every node to drive both evaluation and table-lookup static exchange evaluation. Its search combines iterative deepening PVS with aspiration windows, adaptive null-move pruning and 1-ply static pruning, internal iterative deepening at PV nodes, futility pruning, and fractional extensions. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "fidelityNotes": "Plain wasm32-wasip1 build on the C poll helper: stdin line reads exit 0 on EOF and route through the helper, periodic checkup polling every 8,192 nodes goes through uci_poll, and the post-search infinite/ponder wait loop uses uci_wait. Under __wasi__, pv and pv_length are declared extern in search.h (WebAssembly lacks common symbols), UCI parsing avoids overlapping sscanf buffers, FEN parsing stops at the string terminator when no moves follow, max_search_depth resets per go command, and movetime and clockless depth limits are honored. The comparison's gate stops the native FEN scan at NUL and adds a zero entry 32 to king_shield_value[2][32] (indexed by OFFBOARD = 32 when a king stands on the edge); the released module keeps the original king_shield_value table. No opening book; Hash keeps its 4-128 MB UCI range (256 MB internal ceiling).",
+  "features": [
+    {
+      "key": "0x88",
+      "label": "16x16 Mailbox / 0x88 Hybrid",
+      "group": "Board",
+      "implementation": "A 16x16 array with the 0x88 playing board embedded in its center and an off-board border."
+    },
+    {
+      "key": "Piece-Lists",
+      "label": "Doubly Linked Piece Lists",
+      "group": "Board",
+      "implementation": "Glaurung-style doubly linked square lists per piece type for fast iteration."
+    },
+    {
+      "key": "Attack_and_Defend_Maps",
+      "label": "Per-Ply Attack Tables",
+      "group": "Board",
+      "implementation": "Full side-to-move attack tables built at every node during evaluation, feeding king safety, hanging pieces, and quick SEE."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS & Aspiration Windows",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with +/- 100 cp root aspiration windows and full-window re-searches."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Adaptive Null Move & Static Cut",
+      "group": "Search",
+      "implementation": "Eval-gated null move with fractional reduction (2.5 plies in middlegame, 2 in endgame) plus 1-ply hung-piece static cutoff."
+    },
+    {
+      "key": "Internal_Iterative_Deepening",
+      "label": "Internal Iterative Deepening",
+      "group": "Search",
+      "implementation": "Searches two plies shallower at PV nodes at depth three and above when no hash move is found."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Prunes non-capture, non-promotion, unextended moves in the last two plies by material-dependent margins."
+    },
+    {
+      "key": "Extensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Quarter-ply fractional extensions (capped at one ply) for checks, mate threats, queen promotions, pawns to the 7th, single replies, and endgame simplification."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Generates check evasions when in check and captures filtered by attack-table SEE otherwise."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "Attack-Table Quick SEE",
+      "group": "Ordering",
+      "implementation": "Precomputed 64K-entry lookup table indexed by attacker/defender attack-table bytes scores captures and prunes losing ones in quiescence."
+    },
+    {
+      "key": "Mate_Killers",
+      "label": "Mate Killer, Killers & History",
+      "group": "Ordering",
+      "implementation": "Orders moves by PV/hash move, mate killer, captures, two regular killers, and a scaled from-to history table."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Direct-mapped 16-byte hash entries with age-stamped depth-preferred replacement and mate-distance score adjustment."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Tapered Eval & King Safety",
+      "group": "Evaluation",
+      "implementation": "Material-interpolated opening and endgame scores combining pawn-shield and quadratic attack-pattern king safety, opposite-side pawn storms, mobility, knight outposts, and pawn structure."
+    }
+  ]
+}

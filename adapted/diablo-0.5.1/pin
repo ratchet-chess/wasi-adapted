@@ -1,0 +1,16 @@
+# Diablo 0.5.1, by Marcus Prewarski (2006-10-08). No git repo holds it; this is the original source archive
+# diablo_051_src.tgz from geocities.com/prewarski, as the Wayback Machine kept it. Every source file header and README
+# put it under the GNU General Public License version 2, and COPYING holds version 2's text.
+url=https://web.archive.org/web/20091027045946id_/http://www.geocities.com/prewarski/diablo_051_src.tgz
+sha256=0d55c36fa94bfe84f72e8ffbee3483f9f295c9c6a8c2bba6f4b8582eccaf24f9
+dir=diablo
+license=GPL-2.0-only
+module=diablo.wasm
+# Its built-in bench runs on a 10-second wall clock per position, so the builds are compared over a position file.
+# Natively uci_go always computes a stop_time from time_left even when depth is set, so pass a large clock beside depth.
+compare=positions
+go="wtime 10000000 btime 10000000 depth 7"
+# Natively uci_position scans past the terminating NUL looking for 'm' when a FEN has no moves list, crashing on
+# bare FEN positions; and kings_eval indexes king_shield_value[2][32] by OFFBOARD (32), reading whatever data each
+# build laid out next. The gate stops the FEN scan at NUL and adds entry 32 (zero) to king_shield_value in both builds.
+gate=fen-shield-bounds.patch
