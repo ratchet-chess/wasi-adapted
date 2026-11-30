@@ -92,5 +92,16 @@
       "group": "Tables",
       "implementation": "An opening tree compiled into the program, its move picked at random among the continuations not marked bad, skipped on a set-up board; off in the module."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "defaultDepth": 6
+  }
 }

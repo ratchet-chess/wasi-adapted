@@ -104,5 +104,16 @@
       "group": "Evaluation",
       "implementation": "A bonus for a rook on the seventh rank, and a larger one for the second rook there."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "defaultDepth": 9
+  }
 }

@@ -92,5 +92,16 @@
       "group": "Evaluation",
       "implementation": "PeSTO's opening and endgame material and piece-square tables, interpolated by game phase."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultDepth": 10
+  }
 }

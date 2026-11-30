@@ -74,5 +74,16 @@
       "group": "Evaluation",
       "implementation": "The difference in pseudo-legal moves, weighted."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "defaultDepth": 6
+  }
 }

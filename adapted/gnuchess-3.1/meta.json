@@ -29,6 +29,12 @@
     }
   ],
   "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of the Makefile's gnuchessr target (nondsp.c with -DCHESSTOOL and -DHASHFILE for the portable LCG urand). Because GNU Chess 3.1 predates XBoard, guarded edits adapt its chesstool loop to XBoard protocol 1 behind helper/uci_xboard.c with UCI_XBOARD_EDIT: leaving force mode on go, preserving flag.post across new, sending ShowResults to stdout with centisecond/mate rewriting, keeping the process alive after mate or draw, skipping chess.lst file writes, using 64-bit time_t headers, and polling uci_xboard_poll() in ElapsedTime. The comparison applies a gate with the same XBoard go/post/stdout I/O glue and 32-bit Zobrist key initialization (matching 1990 32-bit platforms and wasm32) to both builds. No opening book or persistent hash file.",
+  "hardware": [
+    {
+      "platform": "68030 Unix workstations, one model for every entrant (UPCCC 1992, C-Language Division)",
+      "speed": "16 MHz"
+    }
+  ],
   "features": [
     {
       "key": "Table-driven_Move_Generation",
@@ -90,5 +96,16 @@
       "group": "Evaluation",
       "implementation": "Material-stage weights (stage, stage2) blend opening/endgame king tables, pawn shields, passed pawns, pins, X-rays, and king-safety threats."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "defaultDepth": 8
+  }
 }

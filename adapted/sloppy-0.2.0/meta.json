@@ -105,5 +105,17 @@
       "group": "Evaluation",
       "implementation": "Opening-to-endgame phase interpolation modeled on Fruit 2.1, covering PSTs, mobility, pawn structure, and king safety."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "defaultDepth": 11
+  }
 }

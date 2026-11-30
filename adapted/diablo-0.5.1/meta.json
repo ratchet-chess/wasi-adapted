@@ -92,5 +92,17 @@
       "group": "Evaluation",
       "implementation": "Material-interpolated opening and endgame scores combining pawn-shield and quadratic attack-pattern king safety, opposite-side pawn storms, mobility, knight outposts, and pawn structure."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "defaultDepth": 10
+  }
 }

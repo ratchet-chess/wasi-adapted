@@ -13,6 +13,14 @@
   "cpwPage": "Pepito",
   "blurb": "Pepito 1.59 is Carlos del Cacho's February 2003 C rotated-bitboard engine, a competitor in CCT4, CCT5, and CCT6 with native support for both XBoard and UCI. It combines fail-soft NegaScout with aspiration windows, adaptive null-move pruning, razoring, futility and Beal/Deal leaf pruning, fractional-ply extensions, a two-level transposition table, pawn hash table, evaluation cache, and lazy evaluation. Adapted to UCI over WASI in its native UCI mode on the C poll helper.",
   "fidelityNotes": "Plain wasm32-wasip1 build in Pepito's native UCI mode on the C poll helper (helper/uci_wasi.h). Stdin reads and periodic search polling route through uci_getline(), uci_poll(), and uci_wait() for stop, isready, ponderhit, and unbounded searches. Non-GPL Nalimov tablebase files and unused amd3dx.h are dropped and replaced by minimal link stubs returning no tablebases, matching a native run without tablebase files. Because Pepito's UCI info printer divides by elapsed centiseconds without checking for zero and WB_Quit() calls exit(1), the comparison uses compare-fix.patch to avoid native SIGFPE and non-zero quit exit, while the shipped module guards both directly under __wasi__.",
+  "results": [
+    {
+      "where": "CCT5, ICC (a Pepito 1.59 pre-release: 1.59's changes add a feature for CCT5)",
+      "result": "5½/9",
+      "date": "2003-01-18",
+      "kind": "tournament"
+    }
+  ],
   "features": [
     {
       "key": "Rotated_Bitboards",
@@ -104,5 +112,17 @@
       "group": "Evaluation",
       "implementation": "Cuts off full positional evaluation when material and cached pawn structure lie far outside alpha-beta."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "defaultDepth": 11
+  }
 }

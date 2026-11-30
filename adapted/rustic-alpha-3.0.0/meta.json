@@ -73,5 +73,16 @@
       "group": "Evaluation",
       "implementation": "Material and middlegame piece-square tables, updated as moves are made, with a king-to-the-edge table once a side has only its king."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "defaultDepth": 8
+  }
 }

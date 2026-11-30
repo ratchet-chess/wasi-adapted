@@ -14,6 +14,36 @@
   "cpwPage": "GNU_Chess",
   "blurb": "The oldest GNU Chess whose source survives: the Free Software Foundation's program as John Stanback had rebuilt it during 1987, posted to comp.sources.games in January 1988 as \"the latest as of mid December 1987\". That month it beat the commercial Fidelity Excellence 5½-4½ in a ten-game match. Its sources name no version, so the folder is named for that date. It searches by iterative deepening on a 12x12 mailbox board, extends checks, threats and alternating checks up to 11 plies past the nominal depth, and orders moves with killers, a check-evasion killer and a history table. Its evaluation scores mobility, X-ray attacks, king safety, passed, isolated and doubled pawns, with weights reset by the material on the board. Adapted to UCI over WASI through the XBoard shim.",
   "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of the posting's one source (gnuchess.c1 and gnuchess.c2, catted as its Makefile does) with -DCHESSTOOL, the standard headers forced in so malloc keeps its pointer and time its time_t. The chesstool interface predates XBoard, so guarded edits take stdin and stdout for helper/uci_xboard.c with UCI_XBOARD_EDIT: go leaves force mode and plays the side to move, edit is set's alias with pieces case-folded, a depth is capped at 29 to stay inside the tables, the thinking lines that the build without CHESSTOOL prints are printed, a result glued to the move's line is cut off, the shim is polled every 1024 nodes for stop, and a game starts out of book, since the module has no file system for gnuchess.book. The comparison applies a gate with the same go, edit, thinking-line and out-of-book glue to both builds, and fixes two undefined reads in both: the root's GameList[-1] reads as no move, and a king that castled in the search no longer probes a rook square off the board. The transposition table is off, as the engine's NewGame sets it.",
+  "hardware": [
+    {
+      "platform": "VAX 8650",
+      "speed": "about 500 nodes per second, its typical speed there (December 1987)"
+    },
+    {
+      "platform": "Cray X-MP, run by Ken Thompson (GNU Chess of August 1987)",
+      "speed": "about 3000-4000 positions per second"
+    }
+  ],
+  "results": [
+    {
+      "where": "10-game match against Fidelity Excellence (the code of mid December 1987)",
+      "result": "5½-4½",
+      "date": "1987-12-14",
+      "kind": "match"
+    },
+    {
+      "where": "ACM 1987, 18th North American Computer Chess Championship, Dallas (GNU Chess of October 1987)",
+      "result": "10th (2/4, with a bye)",
+      "date": "1987-10",
+      "kind": "tournament"
+    },
+    {
+      "where": "Game against Belle, a 3-1 time handicap game, GNU Chess on a Cray X-MP/48 (GNU Chess of October 1987)",
+      "result": "won (a draw by a bug, played on to the win)",
+      "date": "1987-10-05",
+      "kind": "match"
+    }
+  ],
   "features": [
     {
       "key": "Mailbox",
@@ -87,5 +117,16 @@
       "group": "Evaluation",
       "implementation": "UpdateWeights resets king, pawn and development terms from the material left, and ScoreLoneKing drives a bare king in the ending."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "defaultDepth": 7
+  }
 }

@@ -85,5 +85,16 @@
       "group": "Evaluation",
       "implementation": "Supports temporal-difference learning over evaluation weights and four-stage piece-square tables."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "defaultDepth": 11
+  }
 }

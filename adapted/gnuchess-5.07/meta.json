@@ -17,6 +17,14 @@
   "cpwPage": "GNU_Chess",
   "blurb": "GNU Chess 5.07 is the August 2003 release of the Free Software Foundation's fifth-generation C engine, rewritten from Chua Kong Sian's Cobalt and Stuart Cracraft's Gazebo onto rotated bitboards. It searches with fail-soft principal variation search, aspiration windows, null move pruning with mate-threat extensions, check and king-threat extensions, razoring, futility pruning, and SEE-ordered quiescence, backed by a two-slot transposition table, pawn hash table, and lazy evaluation. Adapted to UCI over WASI through the XBoard shim.",
   "fidelityNotes": "Single-threaded plain wasm32-wasip1 build. The engine keeps its own XBoard command loop; the XBoard shim speaks UCI to the host for it, replaces its pthread input thread with direct line reads, and polls the shim during search. A guarded sd alias maps protocol-2 depth limits to its depth command, and an output rewrite converts its second-precision thinking lines, mate strings, and four-tab PV continuations to standard XBoard form. Both builds apply a one-line build fix matching input_thread's extern declaration for modern GCC and link a stub lexpgn.c since the release tarball omits flex's generated file (used only for pgnload and book add). No opening book file.",
+  "results": [
+    {
+      "where": "4th French Programmers Tournament, Massy (GNU Chess 5, an earlier 5.x)",
+      "result": "9th (3/6)",
+      "date": "2002-05-26",
+      "kind": "tournament"
+    }
+  ],
   "features": [
     {
       "key": "Rotated_Bitboards",
@@ -90,5 +98,17 @@
       "group": "Evaluation",
       "implementation": "Adaptive lazy margins cut off full positional evaluation when material lies far outside alpha-beta."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "defaultDepth": 8
+  }
 }

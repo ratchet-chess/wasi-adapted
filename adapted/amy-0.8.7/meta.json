@@ -92,5 +92,17 @@
       "group": "Evaluation",
       "implementation": "Pawn shield, fianchetto structure, pawn storm, and piece-to-king proximity penalties."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "defaultDepth": 10
+  }
 }

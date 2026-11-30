@@ -84,5 +84,17 @@
       "group": "Tables",
       "implementation": "4 MB evaluation cache storing full-position static evaluation scores keyed by Zobrist hash."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultDepth": 9
+  }
 }

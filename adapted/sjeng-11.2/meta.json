@@ -93,5 +93,17 @@
       "group": "Evaluation",
       "implementation": "Drops, pieces in hand and partner play, with king safety and tropism tables scaled for drops."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "defaultDepth": 10
+  }
 }

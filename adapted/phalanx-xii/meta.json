@@ -92,5 +92,17 @@
       "group": "Evaluation",
       "implementation": "Middlegame and endgame scores blended by total material, from two passes over a colour-flipped board."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultDepth": 9
+  }
 }

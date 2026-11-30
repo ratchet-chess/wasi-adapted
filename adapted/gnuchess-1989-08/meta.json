@@ -12,9 +12,38 @@
   ],
   "originalLanguage": "C",
   "originalLicenseNote": "Built from 4.3BSD-Reno's usr/src/games/chess as the unix-history-repo holds it at tag BSD-4_3_Reno, every file byte-equal to the TUHS 4.3BSD-Reno source tarball. DOCUMENTATION/COPYING holds the 1986-1987 GNU Chess General Public License (copyleft, requiring Corresponding Source in Section 3). The BSD Makefile, the Regents' pathnames.h, the curses front end uxdsp.c and the separate Xchess program are left out.",
+  "sources": [
+    {
+      "label": "4.3BSD-Reno src.tar.gz from TUHS",
+      "url": "https://www.tuhs.org/Archive/Distributions/UCB/4BSD/4.3BSD-Reno/src.tar.gz",
+      "role": "record",
+      "sha256": "40811c03d3aadc9b459c8977b89f0e723f61154cb70f86f3a8b51526645cbee4",
+      "note": "The distribution the mirror was proven against: every file of the folder is byte-equal to games/chess/ in it"
+    }
+  ],
   "cpwPage": "GNU_Chess",
   "blurb": "The GNU Chess that 4.3BSD-Reno shipped as its chess game: John Stanback's 1988 rewrite of the Free Software Foundation's program, with the opening book as proofread in August 1989 and Hans Eric Sandström's table-driven move generator of June 1989. Its sources name no version, so the folder is named for the last entry of its change log. It searches by iterative deepening inside a 90-point aspiration window, extends checks, recaptures, pawn threats and mate threats up to 11 plies past the nominal depth, and orders moves with four killer slots and a history table. Its evaluation scores mobility, pins and X-ray attacks, king safety and pawn structure, with weights reset by the material on the board. Adapted to UCI over WASI through the XBoard shim.",
   "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of nondsp.c's chesstool interface with the BSD Makefile's -DNEWMOVE=12, the standard headers forced in so malloc keeps its pointer and time its time_t. The chesstool interface predates XBoard, so guarded edits in nondsp.c take stdin and stdout for helper/uci_xboard.c with UCI_XBOARD_EDIT: go leaves force mode and plays the side to move, edit is set's alias with pieces case-folded, sd is refused so a depth goes as depth N (capped at 29, the engine's own default), the thinking lines that the build without CHESSTOOL prints are printed, the module stays alive after a mate or a draw and writes no chess.lst, and the shim is polled every 1024 nodes for stop. The comparison applies a gate with the same go, edit and thinking-line glue to both builds, and reads the root's GameList[-1], an undefined read, as no move. The transposition table is off, as the engine's NewGame sets it, and the opening book is not embedded.",
+  "hardware": [
+    {
+      "platform": "VAX 8650 (GNU Chess of December 1987)",
+      "speed": "about 500 nodes per second, its typical speed there"
+    }
+  ],
+  "results": [
+    {
+      "where": "10-game match against Fidelity Mach 3 on a SPARCstation 1 (GNU Chess 1.55, a later version)",
+      "result": "7-3",
+      "date": "1990-01",
+      "kind": "match"
+    },
+    {
+      "where": "10-game match against Fidelity Excellence (GNU Chess of December 1987, an earlier version)",
+      "result": "5½-4½",
+      "date": "1987-12-14",
+      "kind": "match"
+    }
+  ],
   "features": [
     {
       "key": "Table-driven_Move_Generation",
@@ -88,5 +117,16 @@
       "group": "Evaluation",
       "implementation": "UpdateWeights resets king, pawn and development terms from the material left, and ScoreLoneKing drives a bare king in the ending."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "defaultDepth": 7
+  }
 }
