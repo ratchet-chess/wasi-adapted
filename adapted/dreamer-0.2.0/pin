@@ -1,0 +1,23 @@
+# Dreamer 0.2.0, by Walter van Niftrik and the DreamChess developers (2007-11-18).
+# Built from Debian's orig tarball of DreamChess 0.2.0 on snapshot.debian.org, compiling only the standalone
+# XBoard chess engine under src/dreamer/. Every source file names GPL version 3 or any later version, and COPYING
+# holds version 3.
+url=https://snapshot.debian.org/archive/debian/20080218T000000Z/pool/main/d/dreamchess/dreamchess_0.2.0.orig.tar.gz
+sha256=7615699995a635c3dff6c952aa0d32723c415c8bb42448b4269d3daa199d8059
+dir=dreamchess-0.2.0
+license=GPL-3.0-or-later
+module=dreamer.wasm
+# It speaks XBoard protocol version 2 (feature setboard=1 done=1), and has no bench. The module speaks UCI
+# through the XBoard shim (helper/uci_xboard.c) via e_comm_unix.c; the native build is driven over XBoard by
+# tools/positions.ts --xboard sd.
+compare=positions
+go="depth 4"
+native=xboard
+# Three things outside the search are needed for exact comparison between the native build and the module:
+# 1. Dreamer 0.2.0 prints no thinking lines or node count natively, so the gate counts nodes in alpha_beta() and
+#    quiescence() and emits an XBoard thinking line at the end of each root depth;
+# 2. history.c's qsort comparator returns 1 on equal scores (not a strict weak ordering), so glibc and wasi-libc
+#    order equal-history moves differently; the gate uses a stable insertion sort;
+# 3. setup_board_fen() never computes board->hash_key, leaving it on uninitialized stack; the gate sets it.
+# The kept module is built with edits.patch alone.
+gate=gate.patch

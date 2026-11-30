@@ -1,0 +1,100 @@
+--- a/src/dreamer/dreamer.c	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/dreamer.c	2026-11-29 20:24:13.468370426 -0600
+@@ -230,8 +230,15 @@
+     while (state.mode != MODE_QUIT)
+     {
+         char *s;
++#ifdef __wasi__
++        /* UCI over WASI: block on the shim input stream instead of busy-sleeping */
++        s = e_comm_read();
++        if (!s)
++            break;
++#else
+         while(!(s = e_comm_poll()))
+             drm_sleep(10);
++#endif
+         command_handle(&state, s);
+         if (!state.done && my_turn(&state))
+         {
+--- a/src/dreamer/e_comm.h	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/e_comm.h	2026-11-29 20:24:12.031687943 -0600
+@@ -53,4 +53,9 @@
+ **             NULL, otherwise.
+ */
+ 
++#ifdef __wasi__
++/* UCI over WASI: blocking line read from the XBoard shim for the idle main loop */
++char *e_comm_read(void);
++#endif
++
+ #endif /* E_COMM_H */
+--- a/src/dreamer/e_comm_unix.c	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/e_comm_unix.c	2026-11-29 20:24:12.651694768 -0600
+@@ -22,7 +22,47 @@
+ #include "config.h"
+ #endif /* HAVE_CONFIG_H */
+ 
+-#ifdef COMM_PIPE_UNIX
++#ifdef __wasi__
++/* UCI over WASI: route Dreamer's XBoard I/O through helper/uci_xboard.h instead of unix pipes */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "uci_xboard.h"
++
++void e_comm_init()
++{
++    static const uci_xboard_engine eng = { "Dreamer 0.2.0", "Walter van Niftrik", 0, NULL };
++    uci_xboard_start(&eng);
++}
++
++void e_comm_exit()
++{
++}
++
++void e_comm_send_str(char *str)
++{
++    fputs(str, stdout);
++    fflush(stdout);
++}
++
++char *e_comm_read(void)
++{
++    char buf[1024];
++    if (!fgets(buf, sizeof buf, stdin))
++        return NULL;
++    size_t len = strlen(buf);
++    while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
++        buf[--len] = '\0';
++    return strdup(buf);
++}
++
++char *e_comm_poll()
++{
++    if (!uci_xboard_poll())
++        return NULL;
++    return e_comm_read();
++}
++#elif defined(COMM_PIPE_UNIX)
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+--- a/src/dreamer/search.c	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/search.c	2026-11-29 20:24:14.301712934 -0600
+@@ -347,7 +347,16 @@
+             break;
+         }
+ 
++#ifdef __wasi__
++        /* UCI over WASI: copy the move value because the next depth overwrites and re-sorts moves[] */
++        {
++            static move_t prev_best_val;
++            prev_best_val = *best_move;
++            prev_best_move = &prev_best_val;
++        }
++#else
+         prev_best_move = best_move;
++#endif
+         prev_best_score = best_score;
+         /*e_comm_send("Best move at depth %i: %i-%i..\n", cur_depth, prev_best_move->source,
+                     prev_best_move->destination);*/

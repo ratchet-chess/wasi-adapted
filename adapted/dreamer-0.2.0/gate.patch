@@ -1,0 +1,92 @@
+--- a/src/dreamer/board.c	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/board.c	2026-11-29 20:24:15.125055336 -0600
+@@ -253,6 +253,9 @@
+ 
+ 	/* FIXME Implement move counter, legality check */
+ 
++	/* gate: compute hash_key so setboard does not read uninitialized stack */
++	board->hash_key = hash_key(board);
++
+ 	return 0;
+ }
+ 
+--- a/src/dreamer/history.c	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/history.c	2026-11-29 20:24:15.971731329 -0600
+@@ -42,8 +42,16 @@
+ void
+ sort_moves(move_t moves[], int total_moves, int side)
+ {
+-    current_side = side;
+-    qsort(moves, total_moves, sizeof(move_t), (int (*)(const void *, const void *)) move_compare);
++    /* gate: stable insertion sort replaces non-strict-weak-ordering qsort comparator */
++    int i, j;
++    for (i = 1; i < total_moves; i++)
++    {
++        move_t key = moves[i];
++        int key_h = history[side][key.source][key.destination];
++        for (j = i - 1; j >= 0 && history[side][moves[j].source][moves[j].destination] < key_h; j--)
++            moves[j + 1] = moves[j];
++        moves[j + 1] = key;
++    }
+ }
+ 
+ void
+--- a/src/dreamer/search.c	2007-11-15 16:07:24.000000000 -0600
++++ b/src/dreamer/search.c	2026-11-29 20:24:20.985119933 -0600
+@@ -30,12 +30,15 @@
+ #include "transposition.h"
+ #include "hashing.h"
+ #include "dreamer.h"
++#include "e_comm.h"
+ 
+ extern int moves_made;
+ int abort_search;
+ int node_trigger;
+ move_t *prev_best_move;
+ int prev_best_score;
++/* gate: node counter for comparing native and module searches */
++static unsigned long gate_nodes;
+ 
+ int
+ alpha_beta(board_t *board, int depth, int ply, int check, int alpha, int beta);
+@@ -63,6 +66,8 @@
+     int castle_flags;
+     int fifty_moves;
+ 
++    gate_nodes++;
++
+     if (!node_trigger--)
+     {
+         poll_abort();
+@@ -169,6 +174,8 @@
+     int castle_flags;
+     int fifty_moves;
+ 
++    gate_nodes++;
++
+     if (!node_trigger--)
+     {
+         poll_abort();
+@@ -302,6 +309,7 @@
+     int castle_flags = board->castle_flags;
+     int fifty_moves = board->fifty_moves;
+     node_trigger = 10000;
++    gate_nodes = 0;
+     prev_best_move = NULL;
+     prev_best_score = ALPHABETA_MIN;
+     abort_search = 0;
+@@ -336,6 +344,14 @@
+             }
+         }
+ 
++        /* gate: report XBoard thinking line with node count for exact search comparison */
++        if (!abort_search && best_score > ALPHABETA_MIN)
++        {
++            char *s = coord_move_str(best_move);
++            e_comm_send("%d %d 0 %lu %s\n", cur_depth + 1, best_score, gate_nodes, s);
++            free(s);
++        }
++
+         /* If we found a mate a mate in 'cur_depth' we can stop the search */
+         if (best_score == ALPHABETA_MAX - cur_depth)
+             break;
