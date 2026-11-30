@@ -1,0 +1,31 @@
+# GNU Chess as comp.sources.games posted it in January 1988 (v03i038-041, submitted by Stuart Cracraft): its README
+# calls the source "the latest as of mid December 1987", which names the folder, and states no version. The four
+# parts are read from archive.org's comp.sources.games mbox: Part01 README, MANIFEST, COPYING, gnuchess.1 and
+# gnuchess.c1; Part02 Makefile and gnuchess.book; Part03 gnuchess.c2; Part04 (18 January) John Stanback's man page
+# chessgnu.6. COPYING holds the 1986-1987 GNU Chess General Public License.
+url=https://archive.org/download/usenet-comp/comp.sources.games.mbox.zip
+sha256=dead9fc76243ef70b69eafd208534b1c12e45adb492fba4d9c592497dfb1701c
+mbox=comp.sources.games.mbox
+shar='v03i038 v03i039 v03i040 v03i041'
+dir=.
+license=LicenseRef-GNU-Chess-GPL
+module=gnuchess.wasm
+# The build cats gnuchess.c1 and gnuchess.c2, as the Makefile does, with -DCHESSTOOL. The chesstool interface
+# predates XBoard: go does not leave force mode, set takes a position with lowercase pieces, ShowResults prints
+# nothing, and the move's line runs into a result (`1. ... e2e4Black`). An unknown token with a digit draws
+# "illegal move", so the shim sees sd refused on `sd 99` and sends a depth as depth N. With no gnuchess.book read,
+# OpeningBook runs on an empty book and plays the first sorted move unsearched; the module has no file system, so its
+# games start out of book. The module speaks UCI through helper/uci_xboard.c with UCI_XBOARD_EDIT: its guarded edits
+# add XBoard's go, edit as set's alias with a case fold, the thinking lines of the build without CHESSTOOL, a result
+# cut off the move's line, and the start out of book. The gate gives both compared builds the same go, edit,
+# thinking lines, a newline after the move and the start out of book, and fixes two undefined reads that reach the
+# search and whose native values depend on the layout: the killer update reads GameList[-1] at the root, read as no
+# move, and a king that castled in the search keeps kingmoved 0, so castling is probed from g8 or c1 with its rook
+# square off the board, refused. The hash table stays off, as NewGame sets it, so its keys from libc rand() never
+# reach the search.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_depth=depth
+xboard_edit=1
+gate=chesstool-xboard.patch

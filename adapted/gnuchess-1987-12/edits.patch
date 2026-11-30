@@ -1,0 +1,200 @@
+--- a/gnuchess.c1
++++ b/gnuchess.c1
+@@ -31,6 +31,10 @@
+ #include <stdio.h>
+ #include <ctype.h>
+ #include <signal.h>
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++#endif
+ 
+ #ifdef MSDOS
+ #include <dos.h>
+@@ -291,9 +295,55 @@
+      0, 0, 0, 0, 0, 0, 0, 0};
+ 
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: ShowResults prints a thinking line with its time in seconds and a mate as a score near 9999, and
++ * marks a completed iteration with '.' and a root fail high, fail low or new best move with '+', '-' or '&'. Keep
++ * the completed iterations' lines, with the time in centiseconds and a mate in N as 100000 + N, and drop the rest.
++ * The move's line runs into a result that follows it, such as `1. ... e2e4Black`: cut the result off.
++ */
++static int xboard_line(const char *line, char *out, size_t size)
++{
++  int d, score, n = 0;
++  long sec, nodes;
++  char c, *glued;
++
++  if (sscanf(line, " %d%c ", &d, &c) == 2 && (c == '+' || c == '-' || c == '&'))
++    return -1;
++  if (sscanf(line, " %d. %d %ld %ld%n", &d, &score, &sec, &nodes, &n) == 4 && n > 0)
++    {
++      int xscore = score;
++      if (score > 9000) xscore = 100000 + (10000 - score) / 2;
++      else if (score < -9000) xscore = -100000 - (10000 + score) / 2;
++      snprintf(out, size, "%d %d %ld %ld%s", d, xscore, sec * 100, nodes, line + n);
++      return 1;
++    }
++  if (strstr(line, ". ... ") != NULL && strlen(line) < size)
++    {
++      strcpy(out, line);
++      if ((glued = strstr(out, "Draw")) != NULL || (glued = strstr(out, "White")) != NULL ||
++          (glued = strstr(out, "Black")) != NULL)
++        {
++          *glued = '\0';
++          return 1;
++        }
++    }
++  return 0;
++}
++
++/* UCI over WASI: what the shim knows of the engine, which it keeps for the whole run */
++static uci_xboard_engine xboard_engine = {
++  "GNU Chess 1987-12", "Stuart Cracraft, John Stanback", UCI_XBOARD_EDIT, xboard_line
++};
++#endif
++
+ main(argc,argv)
+ int argc; char *argv[];
+ {
++#ifdef __wasi__
++  /* UCI over WASI: take stdin and stdout for the XBoard shim (protocol 1, with edit for a position) */
++  uci_xboard_start(&xboard_engine);
++#endif
+ #ifdef MSDOS
+   ttable = (struct hashentry far *)farmalloc(ttblsz *
+            (unsigned long)sizeof(struct hashentry));
+@@ -304,7 +354,12 @@
+   signal(SIGINT,Die); signal(SIGQUIT,Die);
+ #endif MSDOS
+ #ifdef CHESSTOOL
++#ifdef __wasi__
++  /* UCI over WASI: wasi-libc has no BSD setlinebuf() */
++  setvbuf(stdout,NULL,_IOLBF,BUFSIZ);
++#else
+   setlinebuf(stdout);
++#endif
+   if (argc > 1) Level = atoi(argv[1]);
+   else Level = 30; /* Default to 30 seconds */
+ #endif CHESSTOOL
+@@ -385,6 +440,25 @@
+ #endif DISPLAY
+ }
+ 
++#ifdef __wasi__
++/* UCI over WASI: print the thinking lines that the build without CHESSTOOL prints, for the shim */
++ShowResults(ch)
++char ch;
++{
++register int i;
++  printz("%2d%c  %5d %4ld %7ld   ",Sdepth,ch,root->score,et,NodeCnt);
++  for (i = 1; PrVar[i] > 0; i++)
++    {
++      algbr((short)(PrVar[i] >> 8),(short)(PrVar[i] & 0xFF),false);
++      if (i == 9 || i == 17) printz("\n                          ");
++      printz("%5s ",mvstr1);
++    }
++  printz("\n");
++  fflush(stdout);
++}
++#define ShowResults ShowResults_orig
++static
++#endif
+ ShowResults(ch)
+ char ch;
+ {
+@@ -403,6 +477,9 @@
+ #endif CHESSTOOL
+ #endif DISPLAY
+ }
++#ifdef __wasi__
++#undef ShowResults
++#endif
+ 
+ 
+ int SelectMove(side,iop)
+@@ -700,6 +777,25 @@
+           Sdepth = 0;
+           ft = 0;
+         }
++#ifdef __wasi__
++      /* UCI over WASI: XBoard's go leaves force mode and plays the side to move, and edit sets up a position as
++         set does */
++      if (strcmp(s,"go") == 0)
++        {
++          ok = true;
++          if (force)
++            {
++              force = false;
++              computer = opponent; opponent = otherside[computer];
++            }
++          continue;
++        }
++      if (strcmp(s,"edit") == 0)
++        {
++          SetBoard();
++          continue;
++        }
++#endif
+       if (strcmp(s,"bd") == 0)
+         {
+ #ifdef DISPLAY
+@@ -800,6 +896,10 @@
+         {
+           gotoXY(50,24); printz("depth= "); ClrEoln();
+           scanz("%hd",&MaxSearchDepth);
++#ifdef __wasi__
++          /* UCI over WASI: the shim sends depth 99 for a search with no depth; the tables hold maxdepth plies */
++          if (MaxSearchDepth > maxdepth-1) MaxSearchDepth = maxdepth-1;
++#endif
+         }
+       if (strcmp(s,"verify") == 0) VerifyBook();
+       if (strcmp(s,"easy") == 0) easy = !easy;
+@@ -975,6 +1075,11 @@
+ FILE *fd;
+ int c,j;
+ char s[80],*p;
++#ifdef __wasi__
++  /* UCI over WASI: the module has no file system for gnuchess.book, so a game starts out of book */
++  BookDepth = -1;
++  return 0;
++#endif
+   if ((fd = fopen("gnuchess.book","r")) != NULL)
+     {
+       BookSize = 0; j = 0; c = '?'; p = s;
+@@ -1156,6 +1261,21 @@
+ short iop;
+ {
+ short m,s;
++#ifdef __wasi__
++  /* UCI over WASI: hear stop, or a movetime's end, from the shim during a search, where no input is polled */
++  static long next_poll = 0;
++  if (iop == 1)
++    next_poll = 0;
++  else if (Sdepth > 1 && NodeCnt >= next_poll)
++    {
++      next_poll = NodeCnt + 1024;
++      if (uci_xboard_poll())
++        {
++          timeout = true;
++          bothsides = false;
++        }
++    }
++#endif
+   et = time((long *)0) - time0;
+   if (et < 0) et = 0;
+   ETnodes += 50;
+@@ -1320,6 +1440,10 @@
+         UpdateDisplay(0,0,1,0);
+       }
+     if (s[0] == 'c' || s[0] == 'C') a = otherside[a];
++#ifdef __wasi__
++    /* UCI over WASI: XBoard's edit names a piece in upper case */
++    s[0] = tolower(s[0]);
++#endif
+     c = s[1]-'a'; r = s[2]-'1';
+     if ((c >= 0) && (c < 8) && (r >= 0) && (r < 8))
+       {
