@@ -1,0 +1,11 @@
+# Fruit 1.0 "Cherry", by Fabien Letouzey (2004-03-17). No git repo holds it; this is the original release archive
+# fruit_10.zip from WBEC Ridderkerk, as the Wayback Machine kept it. Its README puts it under the GNU General Public
+# License, version 2 or any later version, and COPYING is version 2's text; the source files hold no license header.
+url=https://web.archive.org/web/20120708151511id_/http://wbec-ridderkerk.nl/html/downloada/fruit/fruit_10.zip
+sha256=3720c6959fba13c99f7e46421f13a2f35f33b8768a4e0adc5609b31fe3c98d0d
+dir=fruit_10
+license=GPL-2.0-or-later
+module=fruit.wasm
+# It has no bench, so the builds are compared over a position file.
+compare=positions
+go="depth 8"

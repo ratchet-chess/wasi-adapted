@@ -1,0 +1,96 @@
+{
+  "name": "Fruit",
+  "version": "1.0",
+  "historical": true,
+  "eval": "hce",
+  "date": "2004-03-17",
+  "year": 2004,
+  "originalAuthors": [
+    "Fabien Letouzey"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "Built from the original Fruit 1.0 release archive (fruit_10.zip from WBEC Ridderkerk, as preserved by the Wayback Machine). Its README puts it under the GNU General Public License, version 2 or any later version, and COPYING holds version 2's text.",
+  "cpwPage": "Fruit",
+  "blurb": "Fruit 1.0 \"Cherry\" is the March 2004 inaugural release of Fabien Letouzey's UCI chess engine in C++, written as a clean study in game-tree search algorithms. It pairs a disciplined search with a deliberately minimal evaluation that omits king safety altogether. On a 16x12 board combining 10x12 mailbox with 0x88 vector attacks and piece lists, it searches by PVS with an eval-gated R=3 null move verified in endgames, Enhanced Transposition Cutoffs at depth four and above, evasion extensions, mate-distance pruning, and a quiescence search with first-ply quiet checks and SEE capture filtering. Adapted to UCI over WASI with its search's input on the poll helper.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build on the C poll helper: the search already runs on the UCI thread, and its select poll every 100,000 nodes and its line reads go through the helper. The search's stop is a longjmp, which the module builds on WebAssembly exception handling. A bare go, which Fruit 1.0 ignores, is read as a go with no limit; an infinite or ponder search that finished prints its bestmove at the end of input. No opening book file; Hash keeps its 1024 MB maximum.",
+  "features": [
+    {
+      "key": "Vector_Attacks",
+      "label": "16x12 Board & Vector Attacks",
+      "group": "Board",
+      "implementation": "A 16x12 mailbox combining 10x12 borders with 0x88 square differences, piece lists, and delta-indexed attack tables."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Iterative deepening PVS with PV, cut and all nodes, fail-soft bounds, and full [alpha, beta] re-searches."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move & Verification",
+      "group": "Search",
+      "implementation": "Eval-gated null move with R = 3 when static eval reaches beta, verified by a reduced search in endgames."
+    },
+    {
+      "key": "Enhanced_Transposition_Cutoff",
+      "label": "Enhanced Transposition Cutoff",
+      "group": "Search",
+      "implementation": "Probes child positions in the transposition table at depth four and above before searching moves."
+    },
+    {
+      "key": "Extensions",
+      "label": "Check Evasion Extensions",
+      "group": "Search",
+      "implementation": "Extends check evasions by one ply, with optional single-reply and pawn-push extensions."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence & Quiet Checks",
+      "group": "Search",
+      "implementation": "Captures and queen promotions pruned by SEE, with quiet checks tried at the first quiescence ply."
+    },
+    {
+      "key": "Mate_Distance_Pruning",
+      "label": "Mate Distance Pruning",
+      "group": "Search",
+      "implementation": "Mate-distance window tightening in the main search and in quiescence."
+    },
+    {
+      "key": "MVV-LVA",
+      "label": "MVV/LVA",
+      "group": "Ordering",
+      "implementation": "Orders captures and promotions after the transposition move by Most Valuable Victim / Least Valuable Attacker."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "Two killer moves per ply and a piece-to history table incremented by depth squared with halving aging."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "Static exchange evaluation prunes losing captures in quiescence."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Four-entry linear clusters with age-stamped depth-preferred replacement."
+    },
+    {
+      "key": "Material_Hash_Table",
+      "label": "Pawn & Material Hash",
+      "group": "Tables",
+      "implementation": "Dedicated hash tables for material balance with game phase and static pawn structure."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Minimal Tapered Eval",
+      "group": "Evaluation",
+      "implementation": "Opening and endgame scores blended by material phase across material, piece-square tables, pawn structure, and blocked-slider penalties, without king safety."
+    }
+  ]
+}
