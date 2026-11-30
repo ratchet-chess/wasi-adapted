@@ -81,8 +81,9 @@ function findDocDir(dir: string): string | undefined {
 }
 
 /**
- * Finds an upstream license file in `treeDir`, `treeDir/<pinDir>`, a single non-`.git` top-level directory
- * inside `treeDir` (common for release archives), or `doc/` inside any of those directories.
+ * Finds an upstream license file in `treeDir/<pinDir>`, `treeDir`, a single non-`.git` top-level directory
+ * inside `treeDir` (common for release archives), or `doc/` inside any of those directories. The pin's dir comes
+ * first, because a pin can name one program's folder inside a repo of many, whose root license is not that program's.
  */
 export function findUpstreamLicense(treeDir: string, pinDir?: string): string | undefined {
   if (!existsSync(treeDir)) return undefined;
@@ -93,10 +94,10 @@ export function findUpstreamLicense(treeDir: string, pinDir?: string): string | 
       bases.push(abs);
     }
   };
-  addBase(treeDir);
   if (pinDir && pinDir !== ".") {
     addBase(join(treeDir, pinDir));
   }
+  addBase(treeDir);
   const nonGit = readdirSync(treeDir, { withFileTypes: true }).filter((e) => e.name !== ".git");
   if (nonGit.length === 1 && nonGit[0]!.isDirectory()) {
     addBase(join(treeDir, nonGit[0]!.name));

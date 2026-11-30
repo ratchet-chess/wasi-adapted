@@ -134,6 +134,20 @@ describe("findUpstreamLicense", () => {
       mkdirSync(join(archiveDocRepo, "engine-1.0", "doc"), { recursive: true });
       writeFileSync(join(archiveDocRepo, "engine-1.0", "doc", "LICENSE.txt"), "BSD License\n");
       assert.equal(findUpstreamLicense(archiveDocRepo), join(archiveDocRepo, "engine-1.0", "doc", "LICENSE.txt"));
+
+      // 5. A pin dir's license wins over the root's, for one program inside a repo of many (unix-history-repo)
+      const monoRepo = join(dir, "mono-repo");
+      mkdirSync(join(monoRepo, "usr", "src", "games", "chess"), { recursive: true });
+      writeFileSync(join(monoRepo, "LICENSE"), "the repo's own license\n");
+      writeFileSync(join(monoRepo, "usr", "src", "games", "chess", "COPYING"), GPL2_TEXT);
+      assert.equal(
+        findUpstreamLicense(monoRepo, "usr/src/games/chess"),
+        join(monoRepo, "usr", "src", "games", "chess", "COPYING"),
+      );
+      // and the root's license still serves a pin dir that has none (Stockfish's src/)
+      writeFileSync(join(repoWithDir, "Copying.txt"), GPL2_TEXT);
+      mkdirSync(join(repoWithDir, "lib"));
+      assert.equal(findUpstreamLicense(repoWithDir, "lib"), join(repoWithDir, "Copying.txt"));
     });
   });
 });
