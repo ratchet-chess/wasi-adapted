@@ -1,0 +1,11 @@
+--- a/src/hashtable.c
++++ b/src/hashtable.c
+@@ -46,7 +46,7 @@
+ hash_t HashKeysCastle[16];
+ hash_t STMKey;
+ 
+-static int HT_Bits  = 17;
++int HT_Bits  = 17;
+ static int PT_Bits  = 15;
+ static int ST_Bits  = 15;
+ 

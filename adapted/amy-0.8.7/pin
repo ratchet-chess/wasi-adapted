@@ -1,0 +1,22 @@
+# Amy 0.8.7, by Thorsten Greiner (2004). COPYING is the GNU General Public License, version 2, and every GPL source
+# file says "either version 2 of the License, or (at your option) any later version". README notes that Eugene
+# Nalimov's tablebase code is not under the GPL; drop= strips src/probe.c, src/tbdecode.c, src/tbindex.cpp, and
+# src/mytb.cpp before patching, building, and packaging.
+# No public git repo holds 0.8.7; this is the author's release tarball archived by the Wayback Machine.
+url=https://web.archive.org/web/20060519210948id_/http://www.tgreiner.net:80/amy-0.8.7.tar.gz
+sha256=66cf918caa87b7818613fceafeba428fe02c2d1d8c41591e98e3921436e2e6e3
+dir=amy-0.8.7
+license=GPL-2.0-or-later
+module=amy.wasm
+drop="src/probe.c src/tbdecode.c src/tbindex.cpp src/mytb.cpp"
+# It speaks XBoard (protocol version 2 with feature san=1) and has no fixed-depth search command or bench. The module
+# speaks UCI through the XBoard shim (helper/uci_xboard.c), with a guarded sd command wired to MaxSearchDepth and a
+# guarded setboard command wired to SetEPD. The native build is driven over XBoard with SAN moves; the gate fixes
+# Print's va_list reuse when logging on x86-64, wires sd to MaxSearchDepth natively, and prints the final total node
+# count ("Nodes = N") at verbosity 0.
+compare=positions
+go="depth 6"
+native=xboard
+xboard_san=1
+xboard_nodes='Nodes = ([0-9]+)'
+gate=depth-nodes.patch

@@ -1,0 +1,96 @@
+{
+  "name": "Amy",
+  "version": "0.8.7",
+  "historical": true,
+  "eval": "hce",
+  "date": "2004-03-04",
+  "year": 2004,
+  "originalAuthors": [
+    "Thorsten Greiner"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Thorsten Greiner's amy-0.8.7.tar.gz release archive (Wayback Machine). COPYING is GPL-2.0 and every GPL source file states version 2 or any later version. Eugene Nalimov's non-GPL tablebase files (src/probe.c, src/tbdecode.c, src/tbindex.cpp, src/mytb.cpp) are stripped before patching, building, and packaging.",
+  "cpwPage": "Amy",
+  "blurb": "Amy 0.8.7 is the March 2004 GPL release of Thorsten Greiner's C chess program, developed from 1993 on Amiga and Unix and a regular participant at the International Paderborn Computer Chess Championship. It maintains bitboards with incrementally updated attack-to and attack-from tables, and searches by iterative deepening NegaScout with aspiration windows, fractional SEX-style extensions, null-move pruning, futility pruning, extended futility pruning, razoring, and interior-node recognizers. Its millipawn evaluation uses transposition, pawn, and score hash tables with detailed pawn structure, mobility, and king safety terms. Adapted to UCI over WASI through the XBoard shim with SAN input support.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build without Berkeley DB opening books or Nalimov endgame tablebases (the four non-GPL tablebase source files are dropped and replaced by no-op stubs in both builds). Amy keeps its own XBoard command loop while the XBoard shim translates UCI to XBoard with SAN moves, adds guarded sd and setboard commands (the latter delegating to Amy's existing EPD parser), and polls input via uci_xboard_poll(). The native comparison uses a gate to wire sd to MaxSearchDepth, print the final total node count at verbosity 0, and avoid Print()'s va_list reuse into Amy.log on x86-64.",
+  "features": [
+    {
+      "key": "Bitboards",
+      "label": "Bitboards",
+      "group": "Board",
+      "implementation": "64-bit piece bitboards paired with incrementally updated atkTo and atkFr attack maps."
+    },
+    {
+      "key": "NegaScout",
+      "label": "NegaScout",
+      "group": "Search",
+      "implementation": "Iterative deepening NegaScout with aspiration windows and root re-search on fail high or low."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Three-ply null-move reduction in cut nodes with zugzwang threat extension."
+    },
+    {
+      "key": "SEX_Algorithm",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Sixteenths-of-a-ply extensions for checks, double/discovered checks, singular replies, recaptures, and 7th-rank passed pawns."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility & Extended Futility",
+      "group": "Search",
+      "implementation": "Frontier and pre-frontier futility pruning plus razoring when material lags behind alpha."
+    },
+    {
+      "key": "Interior_Node_Recognizer",
+      "label": "Interior Node Recognizers",
+      "group": "Search",
+      "implementation": "Material-signature dispatch table recognizing exact KK, KBK, KNK, KBNK, KBKP, and KNKP endgames."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Capture and promotion quiescence search ordered by static exchange evaluation."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers, Countermoves & History",
+      "group": "Ordering",
+      "implementation": "Hash move, SEE-ordered captures, two killer slots, countermove table, and history heuristic."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE (Swap)",
+      "group": "Ordering",
+      "implementation": "Incremental attack-table swap evaluation for move ordering and quiescence pruning."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Two-slot depth-and-age transposition table with 64-bit RANROT Zobrist keys."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn & Eval Hash Tables",
+      "group": "Tables",
+      "implementation": "Separate pawn-structure hash table and whole-position evaluation cache."
+    },
+    {
+      "key": "Pawn_Structure",
+      "label": "Pawn Structure & Passed Pawns",
+      "group": "Evaluation",
+      "implementation": "Millipawn evaluation of isolated, doubled, backward, duo, majority, connected, blocked, and distant passed pawns."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety",
+      "group": "Evaluation",
+      "implementation": "Pawn shield, fianchetto structure, pawn storm, and piece-to-king proximity penalties."
+    }
+  ]
+}

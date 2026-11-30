@@ -1,0 +1,225 @@
+--- a/src/amy.h
++++ b/src/amy.h
+@@ -85,6 +85,12 @@
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int xboard_line(const char *line, char *out, size_t size);
++#endif
++
+ #define SQUARE(x) 'a'+((x) & 7), '1'+((x) >> 3)
+ 
+ #define SetBit(b, i) ((b) |= SetMask[i])
+--- a/src/commands.c
++++ b/src/commands.c
+@@ -65,6 +65,10 @@
+ static void XboardTime(char *);
+ static void Analyze(char *args);
+ static void StopAnalyze(char *args);
++#ifdef __wasi__
++/* UCI over WASI: fixed-depth search command for UCI go depth */
++static void SetDepth(char *args);
++#endif
+ 
+ static struct CommandEntry Commands[] =
+ {
+@@ -142,6 +146,13 @@
+       "switch to xboard compatibility", NULL },
+     { "?",            &MoveNow,          TRUE,  FALSE,
+       "move now", NULL },
++#ifdef __wasi__
++    /* UCI over WASI: sd sets MaxSearchDepth, and setboard delegates to SetEPD for FEN positions */
++    { "sd",           &SetDepth,         FALSE, FALSE,
++      "set search depth", NULL },
++    { "setboard",     &SetEPD,           FALSE, FALSE,
++      "set position from FEN", NULL },
++#endif
+     { NULL, NULL, 0 }
+ };
+ 
+@@ -332,6 +343,10 @@
+ 
+         Moves[White] = Moves[Black] = TMoves;
+         Time[White]  = Time[Black]  = TTime;
++#ifdef __wasi__
++        /* UCI over WASI: reset depth limit on each level command so timed searches are not capped by an earlier sd */
++        MaxSearchDepth = MAX_TREE_SIZE - 1;
++#endif
+     }
+     else {
+         x = strtok(args[0], "/+ \t\n\r");
+@@ -557,6 +572,18 @@
+     CurrentPosition = CreatePositionFromEPD(args);
+ }
+ 
++#ifdef __wasi__
++/* UCI over WASI: sd N sets MaxSearchDepth, which IterateInt already checks */
++static void SetDepth(char *args)
++{
++    int d = args ? atoi(args) : 0;
++    if (d < 1) d = 1;
++    if (d >= MAX_TREE_SIZE) d = MAX_TREE_SIZE - 1;
++    MaxSearchDepth = d + 1;
++}
++#endif
++
++
+ static void RunAnnotate(char *fname, int side)
+ {
+     FILE *fin = fopen(fname, "r");
+--- a/src/main.c
++++ b/src/main.c
+@@ -106,6 +106,11 @@
+ 
+ int main(int argc, char *argv[])
+ {
++#ifdef __wasi__
++    /* UCI over WASI: the shim first, before any I/O; it sets FENs via the guarded setboard command */
++    uci_xboard_start(&(uci_xboard_engine){ "Amy 0.8.7", "Thorsten Greiner", UCI_XBOARD_SETBOARD, xboard_line });
++#endif
++
+ #if HAVE_SETBUF
+     setbuf(stdin, NULL);
+ #endif
+--- a/src/search.c
++++ b/src/search.c
+@@ -224,6 +224,10 @@
+ 
+                 if(theCommand->allowed_during_search) {
+                     ExecuteCommand(theCommand);
++#ifdef __wasi__
++                    /* UCI over WASI: stop at once when `?` sets AbortSearch */
++                    if(AbortSearch) return TRUE;
++#endif
+ 
+                     if(theCommand->interrupts_search) {
+                         SearchMode = Interrupted;
+@@ -1148,7 +1152,12 @@
+     sd->ply = 0;
+     Nodes = QNodes = ChkNodes = 0;
+     RCExt = ChkExt = DiscExt = DblExt = SingExt = PPExt = ZZExt = 0;
++#ifdef __wasi__
++    /* UCI over WASI: emit thinking lines from the start of a search, not only after 1 second */
++    PrintOK = TRUE;
++#else
+     PrintOK = (SearchMode == Analyzing) ? TRUE : FALSE;
++#endif
+     DoneAtRoot = FALSE;
+     EGTBProbe = EGTBProbeSucc = 0;
+ 
+@@ -1472,6 +1481,10 @@
+ 	    NodesPerCheck = (elapsed == 0.0) ?
+ 		1000 :
+ 		(int)((Nodes + QNodes) / elapsed / 10);
++#ifdef __wasi__
++	    /* UCI over WASI: keep input polling responsive to stop and movetime */
++	    if (NodesPerCheck > 4096) NodesPerCheck = 4096;
++#endif
+         }
+ 
+         if(SearchMode == Puzzling && sd->depth > 4) break;
+@@ -1494,6 +1507,10 @@
+     elapsed = (double)(CurTime-StartTime)/(double)ONE_SECOND;
+ 
+     if(sd->master) {
++#ifdef __wasi__
++	/* UCI over WASI: print the search's final total node count in XBoard mode */
++	PrintNoLog(0, "Nodes = %d\n", Nodes+QNodes);
++#endif
+ 	Print(2, "Nodes = %d, QPerc: %d %%, time = %g secs, "
+ 	  "%.1f kN/s\n", Nodes+QNodes, 
+ 	  QNodes/((Nodes+QNodes)/100 +1), 
+--- a/src/utils.c
++++ b/src/utils.c
+@@ -51,6 +51,13 @@
+ {
+     va_list va;
+     va_start(va,fmt);
++#ifdef __wasi__
++    /* UCI over WASI: route vprintf through stdout, which uci_xboard.h redirects to the shim */
++    if (vb < Verbosity) {
++        vfprintf(stdout, fmt, va);
++        fflush(stdout);
++    }
++#else
+     if (vb < Verbosity) {
+         vprintf(fmt, va);
+         fflush(stdout);
+@@ -59,6 +66,7 @@
+         vfprintf(LogFile, fmt, va);
+         fflush(LogFile);
+     }
++#endif
+     va_end(va);
+ }
+ 
+@@ -70,10 +78,18 @@
+ {
+     va_list va;
+     va_start(va,fmt);
++#ifdef __wasi__
++    /* UCI over WASI: route vprintf through stdout, which uci_xboard.h redirects to the shim */
++    if (vb < Verbosity) {
++        vfprintf(stdout, fmt, va);
++        fflush(stdout);
++    }
++#else
+     if (vb < Verbosity) {
+         vprintf(fmt, va);
+         fflush(stdout);
+     }
++#endif
+     va_end(va);
+ }
+ 
+@@ -239,7 +255,10 @@
+ 
+ int InputReady(void)
+ {
+-#if HAVE_SELECT
++#ifdef __wasi__
++    /* UCI over WASI: the shim says whether a line waits, in place of select on fd 0 */
++    return uci_xboard_poll();
++#elif HAVE_SELECT
+     fd_set rfd;
+     struct timeval timeout;
+     timeout.tv_sec = timeout.tv_usec = 0;
+@@ -290,6 +309,35 @@
+ #endif /* HAVE_SELECT */
+ }
+ 
++#ifdef __wasi__
++/*
++ * UCI over WASI: Amy's thinking lines and final node summary in XBoard's form. Fail-high/low lines end in ! or ?
++ * and are dropped. "Nodes = N" at the end of a search becomes a thinking line carrying the search's total node
++ * count with the last thinking line's depth, score and time.
++ */
++int xboard_line(const char *line, char *out, size_t size)
++{
++    static int depth = 0, score = 0, cs = 0;
++    int d, v, t, nd, n;
++
++    if (sscanf(line, "Nodes = %d", &nd) == 1) {
++        snprintf(out, size, "%d %d %d %d", depth ? depth : 1, score, cs, nd);
++        depth = 0;
++        score = 0;
++        cs = 0;
++        return 1;
++    }
++    if (sscanf(line, "%d %d %d %d%n", &d, &v, &t, &nd, &n) == 4) {
++        if (strchr(line + n, '!') || strchr(line + n, '?')) return -1;
++        depth = d;
++        score = v;
++        cs = t;
++        return 0;
++    }
++    return 0;
++}
++#endif
++
+ /**
+  * Tokenize a string.
+  */

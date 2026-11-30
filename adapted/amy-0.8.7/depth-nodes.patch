@@ -1,0 +1,49 @@
+--- a/src/commands.c
++++ b/src/commands.c
+@@ -171,6 +171,17 @@
+         return &theCommand;
+     }
+ 
++#ifndef __wasi__
++    /* the comparison's gate: wire sd to MaxSearchDepth for fixed-depth comparison */
++    if (!strcmp(token, "sd")) {
++        char *arg = nextToken(&line, " \t\n\r");
++        int d = arg ? atoi(arg) : 0;
++        if (d < 1) d = 1;
++        if (d >= MAX_TREE_SIZE) d = MAX_TREE_SIZE - 1;
++        MaxSearchDepth = d + 1;
++        return NULL;
++    }
++#endif
+     entry = Commands;
+     while(entry->name) {
+         if(!strcmp(entry->name, token)) {
+--- a/src/search.c
++++ b/src/search.c
+@@ -1515,6 +1515,10 @@
+         }
+ 
+ 	ShowHashStatistics();
++#ifndef __wasi__
++	/* the comparison's gate: print total nodes in XBoard mode (Verbosity == 1) */
++	PrintNoLog(0, "Nodes = %d\n", Nodes+QNodes);
++#endif
+     }
+ 
+     if(!sd->master) {
+--- a/src/utils.c
++++ b/src/utils.c
+@@ -37,10 +37,13 @@
+ 
+ void OpenLogFile(char *name)
+ {
++    /* the comparison's gate: avoid Print() reusing a consumed va_list into LogFile on x86-64 */
++#if 0
+     if(LogFile) {
+         fclose(LogFile);
+     }
+     LogFile = fopen(name, "w");
++#endif
+ }
+ 
+ /**
