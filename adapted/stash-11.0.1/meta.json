@@ -67,5 +67,21 @@
       "group": "Evaluation",
       "implementation": "Incrementally maintained middlegame and endgame piece-square scores interpolated by remaining pieces."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultDepth": 8
+  },
+  "goForms": {
+    "depth": "depth {n} movetime 1000000"
+  }
 }

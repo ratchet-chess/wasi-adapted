@@ -62,6 +62,16 @@ export interface HardwareEntry {
   speed: string;
 }
 
+/**
+ * The go line that limits this engine's search where a plain `go depth N`, `go movetime N` or `go nodes N` does
+ * not, with `{n}` for the limit; null where no go line applies that limit.
+ */
+export interface GoForms {
+  depth?: string | null;
+  movetime?: string | null;
+  nodes?: string | null;
+}
+
 export interface ProbeHint {
   depths: number[];
   defaultDepth: number;
@@ -100,6 +110,7 @@ export interface EngineMeta {
   fidelity?: FidelitySummary;
   features: CpwFeature[];
   probe?: ProbeHint;
+  goForms?: GoForms;
 }
 
 export interface PinFields {
@@ -145,6 +156,7 @@ interface SidecarMeta {
   fidelityNotes?: string;
   features: CpwFeature[];
   probe?: ProbeHint;
+  goForms?: GoForms;
 }
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -174,6 +186,7 @@ const SIDECAR_KEYS = new Set([
   "fidelityNotes",
   "features",
   "probe",
+  "goForms",
 ]);
 const LEAK_PATTERNS = [/<artifacts>/i, /\/mnt\//, /\/home\//, /\/work\//, /downloads\//];
 /** this repo's public home, which a package's sources link to */
@@ -432,6 +445,16 @@ function parseSidecar(path: string): SidecarMeta {
       throw new Error(`${path}: invalid probe entry`);
     }
   }
+  if (raw.goForms !== undefined) {
+    if (!isRecord(raw.goForms) || Object.keys(raw.goForms).length === 0) {
+      throw new Error(`${path}: goForms must name depth, movetime or nodes`);
+    }
+    for (const [k, v] of Object.entries(raw.goForms)) {
+      if (!["depth", "movetime", "nodes"].includes(k) || !(v === null || (isNonEmptyStr(v) && v.includes("{n}")))) {
+        throw new Error(`${path}: goForms.${k} must be a go line with {n}, or null`);
+      }
+    }
+  }
   if (!Array.isArray(raw.features) || raw.features.length < 8 || raw.features.length > 15) {
     throw new Error(`${path}: features must have 8-15 CPW entries`);
   }
@@ -601,6 +624,7 @@ export function buildAdaptedMeta(
     fidelity,
     features: sidecar.features,
     ...(sidecar.probe ? { probe: sidecar.probe } : {}),
+    ...(sidecar.goForms ? { goForms: sidecar.goForms } : {}),
   };
 
   const credits = creditsOf(meta.sources, sidecar.credits);

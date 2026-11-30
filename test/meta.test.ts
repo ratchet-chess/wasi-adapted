@@ -191,6 +191,21 @@ describe("buildAdaptedMeta's protocol, credits, sources and hardware", () => {
   });
 });
 
+describe("buildAdaptedMeta's goForms", () => {
+  it("emits go forms with {n} or null, and rejects any other", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      const goForms = { depth: "depth {n} movetime 1000000", movetime: null };
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ goForms })));
+      assert.deepEqual(buildAdaptedMeta(dir, dir).meta.goForms, goForms);
+      for (const bad of [{}, { depth: "depth 5" }, { ponder: null }, { nodes: 3 }]) {
+        writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ goForms: bad })));
+        assert.throws(() => buildAdaptedMeta(dir, dir), /goForms/);
+      }
+    });
+  });
+});
+
 describe("buildAdaptedMeta", () => {
   it("builds valid EngineMeta and rejects invalid sidecars or private path leaks", () => {
     withTempFolder((dir) => {

@@ -116,5 +116,8 @@
       "group": "Evaluation",
       "implementation": "A king-and-pawn-versus-king bitbase compiled into the engine."
     }
-  ]
+  ],
+  "goForms": {
+    "depth": null
+  }
 }

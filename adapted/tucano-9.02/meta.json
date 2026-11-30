@@ -105,5 +105,8 @@
       "group": "Evaluation",
       "implementation": "Material, piece-square, mobility, king safety, passed pawn and pawn structure terms, tapered by phase."
     }
-  ]
+  ],
+  "goForms": {
+    "depth": "depth {n} movetime 10000000"
+  }
 }

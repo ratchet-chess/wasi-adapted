@@ -106,5 +106,10 @@
       "group": "Board",
       "implementation": "Chess960 castling through UCI_Chess960, for the championship it played."
     }
-  ]
+  ],
+  "goForms": {
+    "depth": null,
+    "movetime": null,
+    "nodes": "wtime 1000000000 btime 1000000000 nodes {n}"
+  }
 }

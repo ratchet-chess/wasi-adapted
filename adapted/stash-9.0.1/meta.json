@@ -61,5 +61,21 @@
       "group": "Evaluation",
       "implementation": "Linear interpolation between middlegame and endgame scores by total piece count, plus a castling-rights bonus."
     }
-  ]
+  ],
+  "probe": {
+    "depths": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "defaultDepth": 7
+  },
+  "goForms": {
+    "depth": "depth {n} movetime 1000000"
+  }
 }

@@ -10,7 +10,7 @@
   ],
   "originalLanguage": "Go",
   "originalLicenseNote": "Its counter/main.go grants the GPL, version 3 or any later version, and its LICENSE is the version 3 text.",
-    "cpwPage": "Counter",
+  "cpwPage": "Counter",
   "blurb": "Counter 3.5dev is the April 2020 development build of Vadim Chizhov's GPL-licensed Go UCI chess engine, CounterGo, the 2017 Go port of his C# engine Counter of 2007. It pairs plain magic bitboards with an aspiration-window principal variation search: mate distance, reverse futility, null-move, futility and late-move pruning, singular and check extensions and late-move reductions, ordered by the table's move, MVV-LVA, killers, a counter move and history, over a tapered hand-crafted evaluation tuned with Texel's method. Adapted to UCI over WASI with its UCI loop and search on the Go poll helper's goroutine.",
   "results": [
     {
@@ -106,5 +106,8 @@
       "group": "Evaluation",
       "implementation": "A tapered evaluation of material, mobility, king zone attacks, king shelter and passed pawns, its weights tuned with Texel's method."
     }
-  ]
+  ],
+  "goForms": {
+    "depth": null
+  }
 }
