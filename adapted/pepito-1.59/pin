@@ -1,0 +1,18 @@
+# Pepito v1.59, by Carlos del Cacho (2003-02-08). copying is GNU GPL version 2, and the source files state
+# "version 2, or (at your option) any later version". The archive ships Eugene Nalimov's non-GPL tablebase
+# files (tbdecode.c, tbindex.cpp, plus the glue header egtb_glu.h) and AMD's amd3dx.h (no redistribution license,
+# unused under Linux/WASI); drop= removes all four before patching, building, and packaging Corresponding Source.
+# No git repo holds v1.59; this is the upstream pepisrc.tar.gz release archive as kept by the Wayback Machine.
+url=https://web.archive.org/web/20070205003116id_/http://www.quarkchess.de/pepito/download/pepisrc.tar.gz
+sha256=db0ccfb7dc580bf24a4699f90f93204b60d0a6ee372c47db13f6366eeb04675b
+license=GPL-2.0-or-later
+module=pepito.wasm
+drop="tbdecode.c tbindex.cpp egtb_glu.h amd3dx.h"
+# Pepito speaks native UCI (its XBoard mode ignores sd) and has no built-in bench. Both builds are compared
+# over positions.txt at fixed depth in UCI mode. On modern CPUs depth 5 finishes in under 10 ms (TimeDiff() == 0),
+# causing native UCI's `100 * nodes / tiempo` to die of SIGFPE, and upstream WB_Quit() calls exit(1); the gate
+# clamps TimeDiff() to at least 1 cs and exits 0 on quit during fixed-depth comparison (the shipped module guards
+# both directly under __wasi__ without the gate).
+compare=positions
+go="depth 8"
+gate=compare-fix.patch

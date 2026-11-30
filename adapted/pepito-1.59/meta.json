@@ -1,0 +1,108 @@
+{
+  "name": "Pepito",
+  "version": "1.59",
+  "historical": true,
+  "eval": "hce",
+  "date": "2003-02-08",
+  "year": 2003,
+  "originalAuthors": [
+    "Carlos del Cacho"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from the pepisrc.tar.gz release archive as preserved by the Wayback Machine. copying is GNU GPL version 2 and Carlos del Cacho's source files state GPL version 2 or later. Non-GPL Nalimov tablebase files (tbdecode.c, tbindex.cpp, egtb_glu.h) and AMD's amd3dx.h are dropped before patching, building, and packaging Corresponding Source.",
+  "cpwPage": "Pepito",
+  "blurb": "Pepito 1.59 is Carlos del Cacho's February 2003 C rotated-bitboard engine, a competitor in CCT4, CCT5, and CCT6 with native support for both XBoard and UCI. It combines fail-soft NegaScout with aspiration windows, adaptive null-move pruning, razoring, futility and Beal/Deal leaf pruning, fractional-ply extensions, a two-level transposition table, pawn hash table, evaluation cache, and lazy evaluation. Adapted to UCI over WASI in its native UCI mode on the C poll helper.",
+  "fidelityNotes": "Plain wasm32-wasip1 build in Pepito's native UCI mode on the C poll helper (helper/uci_wasi.h). Stdin reads and periodic search polling route through uci_getline(), uci_poll(), and uci_wait() for stop, isready, ponderhit, and unbounded searches. Non-GPL Nalimov tablebase files and unused amd3dx.h are dropped and replaced by minimal link stubs returning no tablebases, matching a native run without tablebase files. Because Pepito's UCI info printer divides by elapsed centiseconds without checking for zero and WB_Quit() calls exit(1), the comparison uses compare-fix.patch to avoid native SIGFPE and non-zero quit exit, while the shipped module guards both directly under __wasi__.",
+  "features": [
+    {
+      "key": "Rotated_Bitboards",
+      "label": "Rotated Bitboards",
+      "group": "Board",
+      "implementation": "Rotated bitboards (0, 90, 45, and 315 degrees) with 8-bit line-occupancy attack lookup tables."
+    },
+    {
+      "key": "NegaScout",
+      "label": "NegaScout",
+      "group": "Search",
+      "implementation": "Fail-soft NegaScout with iterative deepening and MultiPV support."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "Root aspiration window of one-third of a pawn around the previous score, widening on fail-low or fail-high."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Adaptive null-move pruning with mate-threat extensions on fail-low mate scores."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Futility Pruning",
+      "group": "Search",
+      "implementation": "Futility pruning near the leaves combined with Don Beal's static-eval plus SEE leaf pruning."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring",
+      "group": "Search",
+      "implementation": "One-ply depth reduction when static evaluation trails alpha by a large margin."
+    },
+    {
+      "key": "Extensions",
+      "label": "Fractional Extensions",
+      "group": "Search",
+      "implementation": "Fractional-ply resolution (64 units per ply) for check, recapture, passed-pawn push, castle-strike, and threat extensions."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Capture quiescence search with SEE pruning of losing captures and delta pruning."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "Static exchange evaluator used both for capture ordering and for pruning losing captures in quiescence."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killer Moves",
+      "group": "Ordering",
+      "implementation": "Two killer move slots per ply for quiet cutoffs."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "Side-indexed from-to history table aged by right-shifting between searches."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "16-byte Zobrist transposition table entries with two-level replacement, resizable via UCI Hash."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash",
+      "group": "Tables",
+      "implementation": "131,072-entry pawn hash table caching pawn evaluation, passed pawns, weak pawns, and candidate passers."
+    },
+    {
+      "key": "Evaluation_Hash_Table",
+      "label": "Eval Cache",
+      "group": "Tables",
+      "implementation": "32,768-entry evaluation cache storing static evaluation results by Zobrist key."
+    },
+    {
+      "key": "Lazy_Evaluation",
+      "label": "Lazy Evaluation",
+      "group": "Evaluation",
+      "implementation": "Cuts off full positional evaluation when material and cached pawn structure lie far outside alpha-beta."
+    }
+  ]
+}

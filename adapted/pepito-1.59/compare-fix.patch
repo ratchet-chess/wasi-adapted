@@ -1,0 +1,24 @@
+diff -ruN a/time.c b/time.c
+--- a/time.c	2002-09-02 13:15:40.000000000 -0500
++++ b/time.c	2026-11-29 20:25:35.760989637 -0600
+@@ -54,7 +54,7 @@
+ {
+     entero32        tim = GetTime();
+ 
+-    return (tim - tiempo);
++    return (tim > tiempo) ? (tim - tiempo) : 1;
+ }
+ //------------------------------------------------------------------------------
+ entero32        AllocTime(int mv_ctrl, int numjug, entero32 time_left, int inc)
+diff -ruN a/xboard.c b/xboard.c
+--- a/xboard.c	2003-01-28 11:04:50.000000000 -0600
++++ b/xboard.c	2026-11-29 20:25:35.761079658 -0600
+@@ -225,7 +225,7 @@
+     if (gamelog_file)
+       fclose(gamelog_file);
+ 
+-    exit(1);
++    exit(0);
+ }
+ //---------------------------------------------------------------------------------*/
+ int WB_Hard(int argc)

@@ -1,0 +1,306 @@
+diff -ruN a/datos.h b/datos.h
+--- a/datos.h	2003-02-08 14:48:46.000000000 -0600
++++ b/datos.h	2026-11-29 20:31:29.283584469 -0600
+@@ -25,6 +25,14 @@
+ #include <time.h>
+ #include <assert.h>
+ #include "tipos.h"
++#ifdef __wasi__
++/* UCI over WASI: the C poll helper owns stdin, plus prototypes wasm-ld requires to match definitions */
++#include "uci_wasi.h"
++extern int uci_infinite;
++void InitCasillaPeon(void);
++void Swap(list_jug *e1, list_jug *e2);
++void EscribePGN(char *result);
++#endif
+ 
+ // ver datos.c para una descripción +  ó - detallada del uso de cada variable
+ 
+diff -ruN a/input.c b/input.c
+--- a/input.c	2003-01-28 11:04:50.000000000 -0600
++++ b/input.c	2026-11-29 20:31:29.283904137 -0600
+@@ -405,7 +405,10 @@
+ 
+ int             PollInput()
+ {
+-#ifdef LINUX
++#ifdef __wasi__
++    /* UCI over WASI: search input polling goes through uci_poll() directly */
++    return 0;
++#elif defined(LINUX)
+     static fd_set   readfds;
+     struct timeval  tv;
+     int             ret;
+@@ -448,6 +451,10 @@
+ //--------------------------------------------------------------------------------
+ int             ReadStdin()
+ {
++#ifdef __wasi__
++    /* UCI over WASI: the poll helper owns stdin */
++    return 0;
++#else
+     int             n;
+ 
+     if (!blockinp && !PollInput())
+@@ -458,10 +465,22 @@
+     lbuffer += n;
+     ibuffer[lbuffer] = '\0';
+     return 1;
++#endif
+ }
+ //--------------------------------------------------------------------------------
+ int             ReadInputLine(char *string)
+ {
++#ifdef __wasi__
++    /* UCI over WASI: read the next UCI line through uci_getline(); EOF maps to quit */
++    const char *line = uci_getline();
++    if (!line) {
++        strcpy(string, "quit");
++        return 1;
++    }
++    strncpy(string, line, 4095);
++    string[4095] = 0;
++    return 1;
++#else
+     int             i,
+                     j;
+ 
+@@ -494,10 +513,15 @@
+     ibuffer[j] = 0;
+ 
+     return 1;
++#endif
+ }
+ //--------------------------------------------------------------------------------
+ int             FullInput()
+ {
++#ifdef __wasi__
++    /* UCI over WASI: uci_getline() blocks for lines and uci_poll() polls during search */
++    return 0;
++#else
+     int             i = lbuffer - 1;
+ 
+     while (i >= 0) {
+@@ -507,6 +531,7 @@
+ 
+     ReadStdin();
+     return 0;
++#endif
+ }
+ //--------------------------------------------------------------------------------
+ void            ReadString(char *string)
+@@ -514,11 +539,13 @@
+     if ((char) *line_pointer && ExtraeArg(&line_pointer, string))
+         return;
+ 
++#ifndef __wasi__
+     blockinp = 1;
+     if (!batch_file)
+       while (!FullInput())
+           Sleep(10);
+     blockinp = 0;
++#endif
+ 
+     ReadInputLine(linea);
+     Log("%s\n",linea);
+diff -ruN a/itera.c b/itera.c
+--- a/itera.c	2003-01-28 11:04:50.000000000 -0600
++++ b/itera.c	2026-11-29 20:31:29.284267845 -0600
+@@ -440,6 +440,12 @@
+        DesMueve();
+      }
+      ShellSort(tab.jug_stack, tab.max_stack[0]);
++#ifdef __wasi__
++     /* UCI over WASI: seed pv[0][0] with the top 1-ply move so go depth 1 returns a legal move */
++     pv[0][0].jug = (tab.max_stack[0] - 1)->jug;
++     pv[0][0].pieza_mov = Tablero[pv[0][0].jug & 0x3f];
++     pv_long[0] = 1;
++#endif
+      RMat = TBalance;
+ 
+      easy_move = 0;
+@@ -656,7 +662,12 @@
+                            Print("%s depth %d nodes %d time %d nps %d hashfull %d tbhits %d pv ",
+                                  ACTUAL >= BETA? "lowerbound" : "",MaxProf/UNIT_PROF,
+                                  tab.nodos_buscados,
++#ifdef __wasi__
++                                 /* UCI over WASI: guard against integer divide by zero when elapsed time is under 10 ms */
++                                 tiempo*10, tiempo ? 100*(tab.nodos_buscados)/tiempo : 0,
++#else
+                                  tiempo*10, 100*(tab.nodos_buscados)/tiempo,
++#endif
+                                  (unsigned)(1000*((double)tab.hash_used/HASH_SIZE)),
+                                  tab.egtb_hits);
+                          }
+diff -ruN a/multipv.c b/multipv.c
+--- a/multipv.c	2003-01-28 11:04:52.000000000 -0600
++++ b/multipv.c	2026-11-29 20:31:29.284312785 -0600
+@@ -404,7 +404,12 @@
+                                   Print("cp %d ", mpv_info[i].score);
+  
+                               Print("depth %d nodes %d time %d nps %d pv ", mpv_info[i].depth/UNIT_PROF,
++#ifdef __wasi__
++                                    /* UCI over WASI: guard against integer divide by zero when elapsed time is under 10 ms */
++                                    mpv_info[i].nodes, mpv_info[i].time*10, mpv_info[i].time ? 100*mpv_info[i].nodes/mpv_info[i].time : 0);
++#else
+                                     mpv_info[i].nodes, mpv_info[i].time*10, 100*mpv_info[i].nodes/mpv_info[i].time);
++#endif
+                               for (j=0;j<mpv_info[i].length;j++)
+                                  PintaJugada(mpv_info[i].pv+j, Print);
+                           }
+diff -ruN a/negascou.c b/negascou.c
+--- a/negascou.c	2003-02-08 14:53:06.000000000 -0600
++++ b/negascou.c	2026-11-29 20:31:29.284161986 -0600
+@@ -186,11 +186,30 @@
+    }
+ #endif
+ 
++#ifdef __wasi__
++   /* UCI over WASI: poll uci_poll() periodically so stop, isready and ponderhit are heard promptly */
++   if ((tab.nodos_buscados & 2047) == 0)
++   {
++      int heard = uci_poll(uci_infinite || tab.pondering);
++      if (heard & UCI_STOP)
++      {
++         tab.time_up = 1;
++         return 0;
++      }
++      if (tab.pondering && (heard & UCI_PONDERHIT))
++      {
++         tab.time_limit = AllocTime(xb_info.mv_ctrl, NumJug - ply, xb_info.my_clock, xb_info.inc);
++         tab.pondering = 0;
++         tab.guessed = 1;
++      }
++   }
++#endif
+    if (tab.nodos_buscados > tab.nodos_control)
+    {
+       unsigned long tiempo;
+       unsigned long nods = tab.nodos_buscados;
+ 
++#ifndef __wasi__
+         while (FullInput())
+         {
+              ReadString(entrada);
+@@ -208,13 +227,20 @@
+ //          PopFrame(ply);
+           return 0;
+         }
++#endif
+ 
+        tiempo = TimeDiff();
+ 
+        if (UCI_MODE && (tab.last_report+140000) < nods)
+        {
++#ifdef __wasi__
++           /* UCI over WASI: guard against integer divide by zero when elapsed time is under 10 ms */
++           Print("info nps %d hashfull %d tbhits %d\n", tiempo ? 100*(tab.nodos_buscados)/tiempo : 0,
++                (unsigned)(1000*((double)tab.hash_used/HASH_SIZE)), tab.egtb_hits);
++#else
+            Print("info nps %d hashfull %d tbhits %d\n",100*(tab.nodos_buscados)/tiempo,
+                 (unsigned)(1000*((double)tab.hash_used/HASH_SIZE)), tab.egtb_hits);
++#endif
+            tab.last_report = nods;
+        }
+ 
+diff -ruN a/time.c b/time.c
+--- a/time.c	2002-09-02 13:15:40.000000000 -0500
++++ b/time.c	2026-11-29 20:31:29.283630319 -0600
+@@ -34,7 +34,12 @@
+ //--------------------------------------
+ entero32        GetTime()
+ {
+-#ifdef LINUX
++#ifdef __wasi__
++    /* UCI over WASI: read wall-clock centiseconds via clock_gettime without struct timezone */
++    struct timespec ts;
++    clock_gettime(CLOCK_REALTIME, &ts);
++    return ((entero32) ts.tv_sec * 100 + (entero32) (ts.tv_nsec / 10000000));
++#elif defined(LINUX)
+     struct timeval  t;
+     struct timezone zh;
+     gettimeofday(&t, &zh);
+diff -ruN a/uci.c b/uci.c
+--- a/uci.c	2003-01-28 11:04:52.000000000 -0600
++++ b/uci.c	2026-11-29 20:31:29.284097806 -0600
+@@ -27,6 +27,15 @@
+ #include "command.h"
+ #include "xboard.h"
+ 
++#ifdef __wasi__
++/* UCI over WASI: quit must exit 0 instead of WB_Quit's exit(1) */
++static int UCI_Quit(int argc)
++{
++    (void)argc;
++    exit(0);
++}
++#endif
++
+ #define UCI_CMND_CNT  7
+ 
+ command_t uci_table[] = {
+@@ -37,7 +46,11 @@
+         { "position",  UCI_Position  },
+         { "go",        UCI_Go        },
+         { "stop",      UCI_Stop      },
++#ifdef __wasi__
++        { "quit",      UCI_Quit      }
++#else
+         { "quit",      WB_Quit       }
++#endif
+ };
+ 
+ command_group_t uci_commands = {
+@@ -48,6 +61,10 @@
+ };
+ 
+ static int multipv = 1;
++#ifdef __wasi__
++/* UCI over WASI: tracks go infinite so uci_poll() and the post-search wait know the search is unbounded */
++int uci_infinite = 0;
++#endif
+ 
+ //----------------------------------------------------
+ void            ToLowerCase(char *str)
+@@ -94,6 +111,11 @@
+     unsigned long   srchtime = 0;
+ 
+     GetRestofInput(line);
++#ifdef __wasi__
++    /* UCI over WASI: reset depth limit and infinite flag before each go command */
++    MAXPROF = 35 * UNIT_PROF;
++    uci_infinite = 0;
++#endif
+     while (ExtraeArg(&pword, word)) {
+          if (!strcmp("searchmoves", word)) {
+              int             unproc;
+@@ -148,6 +170,10 @@
+           } else if (!strcmp("infinite", word)) {
+                 srchtime = ~(1 << 31);
+                 MAXPROF = 35 * UNIT_PROF;
++#ifdef __wasi__
++                /* UCI over WASI: mark go infinite as unbounded */
++                uci_infinite = 1;
++#endif
+           }
+     }
+ 
+@@ -161,6 +187,18 @@
+     else
+       MultiPV(&jug, ponder, srchtime, NULL, multipv);
+ 
++#ifdef __wasi__
++    /* UCI over WASI: an infinite or ponder search holds bestmove until stop or ponderhit */
++    while ((uci_infinite || tab.pondering) && !tab.time_up) {
++        int heard = uci_wait();
++        if (heard & (UCI_STOP | UCI_PONDERHIT)) {
++            tab.pondering = 0;
++            tab.time_up = 1;
++        }
++    }
++    uci_infinite = 0;
++#endif
++
+     Print("bestmove ");
+     PintaJugadaCoord(jug);
+ 
