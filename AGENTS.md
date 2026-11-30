@@ -24,6 +24,7 @@ defines **WASI build**. This file adds one.
 - `tools/package.ts`: packages a checked module into `<out>/<id>/` with `<id>.wasm`, `<id>.meta.json`, `<id>-LICENSE.txt`, `<id>-source.tar.gz` (for copyleft engines), and `SHA256SUMS`.
 - `tools/release.ts`: the release tags: the folder a tag builds, the folders with no tag, `meta-r<N>` bundle tags, and a checked module against its folder's latest release.
 - `tools/positions.ts`: a build's moves and node counts over a position file.
+- `tools/shar.ts`: unpacks a release posted to Usenet as shell archives, from an mbox, without running them; `tools/adapted.sh fetch` uses it for a pin that sets `shar`.
 - `tools/toolchains.sh` and `tools/toolchains.txt`: the pinned toolchains.
 - `.github/workflows/`: `ci.yml` checks each changed folder and, on Gitea, tags each folder with no release tag after a green push to main. `release.yml` builds, checks and publishes one folder's release on GitHub, from its tag. `meta-release.yml` publishes the `adapted-meta.json` bundle from a `meta-r<N>` tag. `release-pending.yml` dispatches both from pending tags.
 - `helper/`, `host/wasi/`, `tools/wasi-check.ts`: a copy from uci-over-wasi. `uci-over-wasi.md` names its commit.

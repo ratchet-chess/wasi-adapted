@@ -9,6 +9,10 @@
 #   url, sha256      an archive of the release (.tar.gz, .tar.bz2, .tar.xz, .tgz or .zip) and its sha256, for a
 #                    release that no git repo holds. fetch commits the unpacked tree to a local repo, dated by its
 #                    newest file, so the steps after it see a commit as for a git pin
+#   shar, mbox       with url and sha256, for a release that survives only as Usenet shell archives: mbox is the
+#                    mbox's path inside the archive, and shar the Message-IDs of the posting's parts, in order.
+#                    fetch reads each part's here-documents as text (tools/shar.ts), never running a shar, checks
+#                    each file against its shar's byte count, and dates the tree by the newest part's Date header
 #   dir              the folder of that repo that edits.patch applies to (default .)
 #   license          the engine's license, which this folder's files are under
 #   module           the module's file name
@@ -151,7 +155,7 @@ folder=${2:-}
 [ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
-dir=. bench_args=bench bench_nodes='' compare='' nodes='' go='' options='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes='' xboard_edit='' xboard_san='' xboard_usermove='' drop=''
+dir=. bench_args=bench bench_nodes='' compare='' nodes='' go='' options='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes='' xboard_edit='' xboard_san='' xboard_usermove='' drop='' shar='' mbox=''
 . "$folder/pin"
 
 case "$cmd" in
@@ -168,15 +172,27 @@ case "$cmd" in
       archive=$work/archive
       curl -sSfL --retry 3 -m 300 -o "$archive" "$url"
       [ "$(sha256sum < "$archive" | cut -d' ' -f1)" = "$sha256" ] || { echo "$url does not have sha256 $sha256" >&2; exit 1; }
-      # GNU tar and unzip refuse absolute names and names with .., so the archive stays inside the repo folder.
+      # a shar pin unpacks the archive beside the tree, and only the shars' files enter it
+      unpacked=$work/repo
+      [ -z "$shar" ] || { unpacked=$work/unpacked && mkdir -p "$unpacked"; }
+      # GNU tar and unzip refuse absolute names and names with .., so the archive stays inside its folder.
       # A zip stores local times with no zone, so it is read in UTC, the same on every machine.
       case "$url" in
-        *.zip) TZ=UTC unzip -q "$archive" -d "$work/repo" ;;
-        *.tar.gz|*.tgz|*.tar.bz2|*.tar.xz) tar -xf "$archive" -C "$work/repo" --no-same-owner ;;
+        *.zip) TZ=UTC unzip -q "$archive" -d "$unpacked" ;;
+        *.tar.gz|*.tgz|*.tar.bz2|*.tar.xz) tar -xf "$archive" -C "$unpacked" --no-same-owner ;;
         *) echo "$folder/pin: $url is not an archive that fetch unpacks" >&2; exit 2 ;;
       esac
-      # the tree's date is its newest file's, so SOURCE_DATE_EPOCH comes from the release itself
-      date=$(find "$work/repo" -path "$work/repo/.git" -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
+      if [ -n "$shar" ]; then
+        [ -n "$mbox" ] || { echo "$folder/pin: shar needs mbox, the mbox's path inside the archive" >&2; exit 2; }
+        [ -f "$unpacked/$mbox" ] || { echo "$folder/pin: the archive has no $mbox" >&2; exit 2; }
+        # the shars are read as text and never run; the tree's date is the newest message's Date header
+        # shellcheck disable=SC2086 # shar is a list of message IDs
+        date=$(bun "$here/tools/shar.ts" "$unpacked/$mbox" "$work/repo" $shar)
+        rm -rf "$unpacked"
+      else
+        # the tree's date is its newest file's, so SOURCE_DATE_EPOCH comes from the release itself
+        date=$(find "$work/repo" -path "$work/repo/.git" -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
+      fi
       git -C "$work/repo" -c core.excludesFile=/dev/null add -A -f
       GIT_AUTHOR_NAME=archive GIT_AUTHOR_EMAIL=archive GIT_COMMITTER_NAME=archive GIT_COMMITTER_EMAIL=archive \
         GIT_AUTHOR_DATE="@$date +0000" GIT_COMMITTER_DATE="@$date +0000" \
