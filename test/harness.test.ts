@@ -185,4 +185,24 @@ describe("tools/adapted.sh pin validation", () => {
     assert.equal(xboardOpt.status, 2);
     assert.match(xboardOpt.stderr, /options cannot be used with native=xboard/);
   });
+
+  it("validates drop paths stay relative inside dir", () => {
+    const okDrop = runCheckPin(
+      'url=https://example.com/r\ncommit=0000000000000000000000000000000000000000\nlicense=GPL-2.0-or-later\nmodule=e.wasm\ncompare=positions\ngo="depth 6"\ndrop="src/probe.c src/tbdecode.c"\n',
+    );
+    assert.equal(okDrop.status, 2);
+    assert.match(okDrop.stderr, /run: tools\/adapted\.sh fetch/);
+
+    const badTraversal = runCheckPin(
+      'url=https://example.com/r\ncommit=0000000000000000000000000000000000000000\nlicense=GPL-2.0-or-later\nmodule=e.wasm\ncompare=positions\ngo="depth 6"\ndrop="../outside.c"\n',
+    );
+    assert.equal(badTraversal.status, 2);
+    assert.match(badTraversal.stderr, /drop path must stay inside dir/);
+
+    const badAbs = runCheckPin(
+      'url=https://example.com/r\ncommit=0000000000000000000000000000000000000000\nlicense=GPL-2.0-or-later\nmodule=e.wasm\ncompare=positions\ngo="depth 6"\ndrop="/etc/passwd"\n',
+    );
+    assert.equal(badAbs.status, 2);
+    assert.match(badAbs.stderr, /drop path must stay inside dir/);
+  });
 });

@@ -26,6 +26,12 @@
 #                    that refuses sd
 #   xboard_nodes     with native=xboard, a regex whose first group is the native build's node count, where its
 #                    thinking lines do not hold the whole search's (default: the last thinking line's nodes)
+#   xboard_edit      with native=xboard, 1 when the native build has no setboard and takes FENs via protocol-1 edit
+#   xboard_san       with native=xboard, 1 when the native build expects SAN moves on input
+#   xboard_usermove  with native=xboard, 1 when the native build expects `usermove ` before each input move
+#   drop             optional whitespace- or newline-separated relative paths inside `dir` to remove from the
+#                    unpacked source before patching (e.g. optional non-GPL Nalimov tablebase files), so they never
+#                    enter edits.patch, the builds, or Corresponding Source
 #   gate             a patch in this folder, for an engine whose comparison depends on something besides its search:
 #                    its standard library, its clock, the native build's threads or input, the native build's data
 #                    model (a 64-bit long where the engine's code assumes 32 bits), or the engine's own undefined
@@ -145,7 +151,7 @@ folder=${2:-}
 [ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
-dir=. bench_args=bench bench_nodes='' compare='' nodes='' go='' options='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes=''
+dir=. bench_args=bench bench_nodes='' compare='' nodes='' go='' options='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes='' xboard_edit='' xboard_san='' xboard_usermove='' drop=''
 . "$folder/pin"
 
 case "$cmd" in
@@ -214,6 +220,13 @@ case "$cmd" in
       set +f
       IFS=$old_ifs
     fi
+    if [ -n "$drop" ]; then
+      for rel in $drop; do
+        case "$rel" in
+          /*|..|../*|*/..|*/../*) echo "$folder/pin: drop path must stay inside dir: $rel" >&2; exit 2 ;;
+        esac
+      done
+    fi
     [ -d "$work/repo" ] || { echo "run: tools/adapted.sh fetch $2" >&2; exit 2; }
     bun "$here/tools/meta.ts" "$folder" --check
     SOURCE_DATE_EPOCH=$(git -C "$work/repo" log -1 --format=%ct)
@@ -221,6 +234,15 @@ case "$cmd" in
     rm -rf "$work/native" "$work/edited" "$work/edited-native" "$work/gated" "$work/out" && mkdir -p "$work/out"
     cp -r "$work/repo/$dir" "$work/native"
     cp -r "$work/repo/$dir" "$work/edited"
+    if [ -n "$drop" ]; then
+      for rel in $drop; do
+        case "$rel" in
+          /*|..|../*|*/..|*/../*) echo "$folder/pin: drop path must stay inside dir: $rel" >&2; exit 2 ;;
+        esac
+        [ -e "$work/edited/$rel" ] || { echo "$folder/pin: drop path does not exist: $rel" >&2; exit 2; }
+        rm -rf "$work/native/$rel" "$work/edited/$rel"
+      done
+    fi
     patch -s -p1 -d "$work/edited" < "$folder/edits.patch"
     cp -r "$work/edited" "$work/edited-native"
     compared=$work/out/$module with=
@@ -255,7 +277,12 @@ case "$cmd" in
         ;;
       positions)
         if [ "$native" = xboard ]; then
-          (cd "$work/out" && bun "$here/tools/positions.ts" --xboard "$xboard_depth" ${xboard_nodes:+--nodes "$xboard_nodes"} \
+          set -- --xboard "$xboard_depth"
+          [ -z "$xboard_nodes" ] || set -- "$@" --nodes "$xboard_nodes"
+          [ "$xboard_edit" != 1 ] || set -- "$@" --xboard-edit
+          [ "$xboard_san" != 1 ] || set -- "$@" --xboard-san
+          [ "$xboard_usermove" != 1 ] || set -- "$@" --xboard-usermove
+          (cd "$work/out" && bun "$here/tools/positions.ts" "$@" \
             "$folder/positions.txt" "$go" "$work/out/native") > "$work/out/native-positions.txt"
           (cd "$work/out" && bun "$here/tools/positions.ts" \
             "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared") > "$work/out/module-positions.txt"

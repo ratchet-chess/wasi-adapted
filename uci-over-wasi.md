@@ -1,6 +1,6 @@
 # The copy of uci-over-wasi
 
-These files are a copy from uci-over-wasi, commit 5b1627c63ab879a8a1f7ddb64b5f5512d430932a (2026-11-29), at the paths they have there:
+These files are a copy from uci-over-wasi, commit f6acc443d1e2d5f8c5c53c2990a4d67a26331161 (2026-11-29), at the paths they have there:
 
 - `helper/uci_wasi.c`
 - `helper/uci_wasi.h`

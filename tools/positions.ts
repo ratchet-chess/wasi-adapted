@@ -32,6 +32,9 @@ export type UciOption = { name: string; value: string };
 /** parsed CLI arguments for tools/positions.ts */
 export type ParsedArgs = {
   xboard: "" | "sd" | "depth";
+  xboardEdit: boolean;
+  xboardSan: boolean;
+  xboardUsermove: boolean;
   nodesPattern?: RegExp;
   options: UciOption[];
   file: string;
@@ -52,11 +55,26 @@ export function parseOption(raw: string): UciOption | undefined {
 export function parseArgs(argv: readonly string[]): ParsedArgs | undefined {
   const args = [...argv];
   let xboard: "" | "sd" | "depth" = "";
+  let xboardEdit = false;
+  let xboardSan = false;
+  let xboardUsermove = false;
   let nodesPattern: RegExp | undefined;
   const options: UciOption[] = [];
   let bad = false;
   while (args[0]?.startsWith("--")) {
     const flag = args.shift();
+    if (flag === "--xboard-edit") {
+      xboardEdit = true;
+      continue;
+    }
+    if (flag === "--xboard-san") {
+      xboardSan = true;
+      continue;
+    }
+    if (flag === "--xboard-usermove") {
+      xboardUsermove = true;
+      continue;
+    }
     const value = args.shift() ?? "";
     if (flag === "--xboard" && (value === "sd" || value === "depth")) {
       xboard = value;
@@ -78,12 +96,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs | undefined {
     !go ||
     !command.length ||
     (xboard && !depth) ||
-    (nodesPattern && !xboard) ||
+    ((nodesPattern || xboardEdit || xboardSan || xboardUsermove) && !xboard) ||
     (options.length > 0 && !!xboard)
   ) {
     return undefined;
   }
-  return { xboard, nodesPattern, options, file, go, command };
+  return { xboard, xboardEdit, xboardSan, xboardUsermove, nodesPattern, options, file, go, command };
 }
 
 /** the longest one search may take before the run fails */
@@ -98,6 +116,9 @@ export function searchPosition(
   command: readonly string[],
   opts: {
     xboard?: "" | "sd" | "depth";
+    xboardEdit?: boolean;
+    xboardSan?: boolean;
+    xboardUsermove?: boolean;
     nodesPattern?: RegExp;
     options?: readonly UciOption[];
     limitMs?: number;
@@ -121,7 +142,13 @@ export function searchPosition(
       reject(new Error(`no bestmove in ${limitMs} ms: ${position}`));
     }, limitMs);
     const decoder = new TextDecoder();
-    const sent = xboard ? xboardLines(position, xboard, depth!) : undefined;
+    const sent = xboard
+      ? xboardLines(position, xboard, depth!, {
+          edit: opts.xboardEdit,
+          san: opts.xboardSan,
+          usermove: opts.xboardUsermove,
+        })
+      : undefined;
     let text = "", output = "", nodes = 0, move = "";
     let stage: "uci" | "init" | "position" | "search" = "uci";
 
@@ -133,7 +160,7 @@ export function searchPosition(
         if (thinking && !nodesPattern) nodes = Number(thinking[4]);
         const played = /^move\s+(\S+)/.exec(line) ?? /^\d+\.\s*\.\.\.\s*(\S+)/.exec(line);
         if (played && !move) {
-          move = xboardMove(played[1]!, sent.white) ?? "0000";
+          move = xboardMove(played[1]!, sent.board) ?? "0000";
           if (nodesPattern) for (const m of output.matchAll(nodesPattern)) nodes = Number(m[1]);
           engine.stdin.end("quit\n");
         }
@@ -212,6 +239,9 @@ if (import.meta.main) {
   for (const position of readFileSync(parsed.file, "utf8").split("\n").map((l) => l.trim()).filter(Boolean)) {
     const { nodes, move } = await searchPosition(position, parsed.go, parsed.command, {
       xboard: parsed.xboard,
+      xboardEdit: parsed.xboardEdit,
+      xboardSan: parsed.xboardSan,
+      xboardUsermove: parsed.xboardUsermove,
       nodesPattern: parsed.nodesPattern,
       options: parsed.options,
     });
