@@ -1,0 +1,259 @@
+--- a/src/dspcom.c	1998-09-28 01:41:19.000000000 -0500
++++ b/src/dspcom.c	2026-11-29 20:26:37.839986855 -0600
+@@ -68,11 +68,14 @@
+ #else /* Other */
+ #include <sys/param.h>
+ #include <sys/types.h>
++#ifndef __wasi__
++/* UCI over WASI: wasi-libc does not provide sys/file.h or sys/ioctl.h */
+ #include <sys/file.h>
+ #ifndef AMIGADOS
+ #include <sys/ioctl.h>
+ #endif
+ #endif
++#endif
+ #endif /* Think_C */
+ #endif /* MSDOS */
+ 
+@@ -1097,9 +1100,23 @@
+       have_shown_prompt = false;
+ #endif /* QUIETBACKGROUND */
+ #ifdef NONDSP
++#ifdef __wasi__
++      /* UCI over WASI: wasi-libc has no gets(); read lines with fgets and exit cleanly on EOF */
++      s[0] = sx[0] = '\0';
++      while (!sx[0])
++	{
++	  if (!fgets (sx, sizeof (sx), stdin))
++	    {
++	      eof = 1;
++	      break;
++	    }
++	  sx[strcspn (sx, "\r\n")] = '\0';
++	}
++#else
+       s[0] = sx[0] = '\0';
+       while (!sx[0])
+ 	(void) gets (sx);
++#endif
+ #else
+       fflush (stdout);
+ #ifdef MSDOS
+@@ -1114,6 +1131,16 @@
+ 	ExitChess ();
+       if (s[0] == '\0')
+ 	continue;
++#ifdef __wasi__
++      /* UCI over WASI: the shim sends depth N on one line after probing sd; parse N from sx */
++      if (strcmp (s, CP[151]) == 0 && sscanf (sx, "%*s %d", &MaxSearchDepth) == 1)
++	{
++	  if (MaxSearchDepth >= MAXDEPTH)
++	    MaxSearchDepth = MAXDEPTH - 1;
++	  TCflag = !(MaxSearchDepth > 0);
++	  continue;
++	}
++#endif
+       if(s[0] == '!') printf("%s\n",sx);
+       else if (strcmp (s, CP[131]) == 0)	/*bd*/
+ 	{
+@@ -1471,6 +1498,15 @@
+       flag.bothsides = false;
+     }
+ #endif /* MSDOS */
++#ifdef __wasi__
++  /* UCI over WASI: poll the shim during search in place of FIONREAD */
++  if (iop == 2 && uci_xboard_poll ())
++    {
++      if (!flag.timeout)
++	flag.back = true;
++      flag.bothsides = false;
++    }
++#endif
+   gettimeofday(&tv,NULL);
+   et = (tv.tv_sec*100+(tv.tv_usec/10000)) - time0;
+   ETnodes = NodeCnt + ZNODES;
+--- a/src/gnuchess.h	1998-09-28 01:41:21.000000000 -0500
++++ b/src/gnuchess.h	2026-11-29 20:27:04.091320117 -0600
+@@ -102,11 +102,23 @@
+ #ifndef Think_C
+ #include <sys/param.h>
+ #include <sys/types.h>
+-#ifndef AMIGADOS
++#if !defined(AMIGADOS) && !defined(__wasi__)
++/* UCI over WASI: wasi-libc has no sys/times.h */
+ #include <sys/times.h>
+ #endif
+ #endif /* Think_C */
+ #ifdef NONDSP
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h);
++   also prototype Ldisplay* so book.c does not infer int return type (wasm traps on signature mismatch) */
++#include "uci_xboard.h"
++extern int xboard_line (const char *line, char *out, size_t size);
++extern void Ldisplay1 (void);
++extern void Ldisplay2 (void);
++extern void Ldisplay3 (void);
++extern void Ldisplay (char *m, char *h, SHORT count);
++extern void Ldisplay4 (char *line);
++#endif
+ #define printz printf
+ #define scanz scanf
+ #else
+--- a/src/init.c	1998-09-28 01:41:22.000000000 -0500
++++ b/src/init.c	2026-11-29 20:26:37.842179367 -0600
+@@ -29,6 +29,10 @@
+ #endif
+ extern SHORT notime;
+ /* .... MOVE GENERATION VARIABLES AND INITIALIZATIONS .... */
++#ifdef __wasi__
++/* UCI over WASI: embedded English language table from misc/gnuchess.lang (module has no filesystem) */
++#include "lang_data.h"
++#endif
+ 
+ 
+ SHORT distdata[64][64], taxidata[64][64];
+@@ -417,6 +421,15 @@
+ #else
+   flag.rv = true;
+ #endif /* MSDOS && !SEVENBIT */
++#ifdef __wasi__
++  /* UCI over WASI: parse the embedded English language entries instead of opening LANGFILE */
++  {
++    int li;
++    for (li = 0; wasi_lang_lines[li] != NULL; li++)
++      {
++	strncpy (s, wasi_lang_lines[li], sizeof (s) - 1);
++	s[sizeof (s) - 1] = '\0';
++#else
+   constfile = fopen (LANGFILE, "r");
+   if (!constfile)
+     {
+@@ -429,6 +442,7 @@
+     }
+   while (fgets (s, sizeof (s), constfile))
+     {
++#endif
+       if (s[0] == '!') continue;
+       len = strlen (s);
+       for (q = &s[len]; q > &s[8]; q--) if (*q == '}') break;
+@@ -484,7 +498,11 @@
+       strcpy (CP[entry], &s[9]);
+ 
+     }
++#ifdef __wasi__
++  }
++#else
+   fclose (constfile);
++#endif
+ }
+ #if defined (ALLOCATE)
+ void
+--- a/src/main.c	1998-09-28 01:41:22.000000000 -0500
++++ b/src/main.c	2026-11-29 20:26:37.842434200 -0600
+@@ -159,6 +159,10 @@
+ {
+   CHAR *xwin = 0;
+   CHAR *Lang = NULL;
++#ifdef __wasi__
++  /* UCI over WASI: take stdin and stdout for the XBoard shim (protocol 1 with edit setup) */
++  uci_xboard_start (&(uci_xboard_engine){ "GNU Chess 4.0.pl79", "Stuart Cracraft, John Stanback, Daryl Baker, Conor McCarthy, Mike McGann, Chua Kong Sian", UCI_XBOARD_EDIT, xboard_line });
++#endif
+ #if defined Think_C && defined Window_Events
+ 	if (StillDown()) /* fake command line by holding mouse btn */
+   		argc = ccommand(&argv);
+--- a/src/nondsp.c	1998-09-28 01:41:22.000000000 -0500
++++ b/src/nondsp.c	2026-11-29 20:27:05.110297573 -0600
+@@ -29,10 +29,13 @@
+ #ifdef MSDOS
+ #include <dos.h>
+ #elif !defined(Think_C) && !defined(WIN32)
++#ifndef __wasi__
++/* UCI over WASI: wasi-libc does not provide sys/file.h or sys/ioctl.h */
+ #include <sys/file.h>
+ #ifndef AMIGADOS
+ #include <sys/ioctl.h>
+ #endif
++#endif
+ 
+ void TerminateSearch (int), Die (int);
+ 
+@@ -264,10 +267,20 @@
+ 
+   NewGame ();
+ 
++#ifdef __wasi__
++  /* UCI over WASI: wasi-libc has no gets() */
++  if (!fgets (s, sizeof (s), stdin)) s[0] = '\0';
++#else
+   gets (s);			/* skip "setup" command */
++#endif
+   for (r = 7; r >= 0; r--)
+     {
++#ifdef __wasi__
++      if (!fgets (s, sizeof (s), stdin)) s[0] = '\0';
++      s[strcspn (s, "\r\n")] = '\0';
++#else
+       gets (s);
++#endif
+       for (c = 0; c <= 7; c++)
+ 	{
+ 	  ch = s[c];
+@@ -603,6 +616,10 @@
+ 
+   CHAR T[64], *p, *q;
+ 
++#ifdef __wasi__
++  /* UCI over WASI: reset depth cap on a new time control so timed searches after go depth are uncapped */
++  MaxSearchDepth = MAXDEPTH - 1;
++#endif
+   XC = XCmore =0;
+ 
+   if ((p = strstr (sx, CP[169])) != NULL) p += strlen (CP[169]);
+@@ -617,7 +634,13 @@
+   if (!T[0])
+     {
+       printz (CP[61]);
++#ifdef __wasi__
++      /* UCI over WASI: wasi-libc has no gets() */
++      if (!fgets (T, sizeof (T), stdin)) T[0] = '\0';
++      T[strcspn (T, "\r\n")] = '\0';
++#else
+       gets (T);
++#endif
+     }
+   strcat (T, "XX");
+   /* skip whitespace */
+@@ -817,3 +840,33 @@
+  
+ void Ldisplay(char *m, char *h,SHORT count) { printf("\t%s\t%s\t%d\n",m,h,count); }
+ void Ldisplay4(char *line) { printf("%s",line); }
++
++#ifdef __wasi__
++/*
++ * UCI over WASI: ShowResults prints thinking lines with time in seconds, mate scores near +/-9999,
++ * and +/-/& markers for intermediate/fail lines. Keep completed iteration lines ('.'), convert time
++ * to centiseconds and mate scores to +/-100000+N, and drop intermediate lines.
++ */
++int
++xboard_line (const char *line, char *out, size_t size)
++{
++  int d, score, n = 0;
++  long sec, nodes;
++  char c;
++
++  if (sscanf (line, " %d%c ", &d, &c) == 2 && (c == '+' || c == '-' || c == '&'))
++    return -1;
++  if (sscanf (line, " %d. %d %ld %ld%n", &d, &score, &sec, &nodes, &n) == 4 && n > 0)
++    {
++      int xscore = score;
++      if (score > 9000)
++	xscore = 100000 + (9999 - score + 1) / 2;
++      else if (score < -9000)
++	xscore = -100000 - (9999 + score + 1) / 2;
++      snprintf (out, size, "%d %d %ld %ld%s", d, xscore, sec * 100, nodes, line + n);
++      return 1;
++    }
++  return 0;
++}
++#endif
++

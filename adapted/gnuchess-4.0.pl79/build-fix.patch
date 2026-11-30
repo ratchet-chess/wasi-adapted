@@ -1,0 +1,26 @@
+--- a/src/dspcom.c
++++ b/src/dspcom.c
+@@ -55,6 +55,7 @@
+ #endif
+ #include <ctype.h>
+ #include <signal.h>
++#include <errno.h>
+ #if defined(MSDOS)
+ #include <dos.h>
+ #include <stdlib.h>
+@@ -1444,7 +1445,6 @@
+   struct timeval tv;
+ #ifndef MSDOS
+   int nchar;
+-  extern int errno;
+   int i;
+ #ifdef FIONREAD
+   if (i = ioctl ((int) 0, FIONREAD, &nchar))
+@@ -1525,7 +1525,6 @@
+ #else /*!WIN32*/
+ #if !defined(MSDOS)
+   int nchar;
+-  extern int errno;
+   int i;
+ #ifdef FIONREAD
+   if (i = ioctl ((int) 0, FIONREAD, &nchar))

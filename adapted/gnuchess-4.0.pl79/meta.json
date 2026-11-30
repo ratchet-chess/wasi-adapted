@@ -1,0 +1,95 @@
+{
+  "name": "GNU Chess",
+  "version": "4.0.pl79",
+  "historical": true,
+  "eval": "hce",
+  "date": "1998-09-27",
+  "year": 1998,
+  "originalAuthors": [
+    "Stuart Cracraft",
+    "John Stanback",
+    "Daryl Baker",
+    "Conor McCarthy",
+    "Mike McGann",
+    "Chua Kong Sian"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from Debian slink's orig tarball (gnuchess_4.0.pl79.orig.tar.gz on snapshot.debian.org). Source headers state the GNU General Public License, version 2 or any later version, and doc/COPYING holds version 2.",
+  "cpwPage": "GNU_Chess",
+  "blurb": "GNU Chess 4.0.pl79 is the September 1998 patchlevel 79 release of the Free Software Foundation's fourth-generation C engine, evolved from John Stanback's SCP and Hans Eric Sandström's table-driven move generator through years of contributions led by Stuart Cracraft and Chua Kong Sian. Compiled from its XBoard target (gnuchessx), it searches with iterative deepening, aspiration windows, null move pruning, marginal forward pruning, unlimited capture quiescence, killers, history, a transposition table with aging, and a static evaluation cache. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of the Makefile's gnuchessx target (-DNONDSP -DXBOARD). The engine keeps its XBoard protocol-1 command loop behind helper/uci_xboard.c with UCI_XBOARD_EDIT for FEN positions, embeds the English strings from misc/gnuchess.lang in memory, polls uci_xboard_poll() in ElapsedTime in place of FIONREAD, parses one-line depth commands, and rewrites second-precision thinking output and mate scores to standard XBoard form. Both builds apply a two-line build fix replacing `extern int errno;` with <errno.h> for modern glibc. Because native gnuchessx prompts for depth on a second line while tools/xboard.ts sends `depth N` on one line, the comparison uses a gate parsing one-line `depth N` in both builds. No opening book or persistent hash file.",
+  "features": [
+    {
+      "key": "Table-driven_Move_Generation",
+      "label": "Table-Driven Movegen",
+      "group": "Board",
+      "implementation": "Hans Eric Sandström's nextpos and nextdir 8x64x64 precomputed ray tables over an 8x8 board with piece lists."
+    },
+    {
+      "key": "Attack_and_Defend_Maps",
+      "label": "Attack Tables",
+      "group": "Board",
+      "implementation": "Per-square attack bitfields (atak[2][64]) encoding piece counts and lowest attacker type for evaluation and pruning."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Iterative alpha-beta search starting from depth 2 with PV carry-over into killer slot zero."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Dynamic Aspiration",
+      "group": "Search",
+      "implementation": "Score-centered aspiration windows with dynamic alpha adjustment (Jscore) and full-window re-search on fail."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Null move heuristic with deep-null reduction outside pawn-only endgames."
+    },
+    {
+      "key": "Futility_Pruning",
+      "label": "Marginal Forward Pruning",
+      "group": "Search",
+      "implementation": "Enabled via -DPRUNE to prune weak quiet branches near the search horizon."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Unlimited Capture Quiescence",
+      "group": "Search",
+      "implementation": "Unlimited-depth capture and promotion search (-DUNLIMITEDCAPS) at the horizon."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & KILLT",
+      "group": "Ordering",
+      "implementation": "Three per-ply killer slots plus a 16K from-to killer table initialized toward the center."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "32K side-from-to history table ordering quiet moves."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Two-side 150,001-entry transposition tables with linear rehash probing and entry aging."
+    },
+    {
+      "key": "Evaluation_Hash_Table",
+      "label": "Static Eval Cache",
+      "group": "Tables",
+      "implementation": "Per-side static evaluation cache (-DCACHE) storing total score, hanging counts, and per-square scores."
+    },
+    {
+      "key": "Tapered_Eval",
+      "label": "Stage-Weighted Eval",
+      "group": "Evaluation",
+      "implementation": "Material-stage weights (stage and stage2) blend opening king shelter, pawn structure, mobility, and endgame king centralization."
+    }
+  ]
+}

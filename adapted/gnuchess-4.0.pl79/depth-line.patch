@@ -1,0 +1,16 @@
+--- a/src/dspcom.c
++++ b/src/dspcom.c
+@@ -1286,7 +1286,12 @@
+       else if (strcmp (s, CP[189]) == 0)	/*save*/
+ 	SaveGame ();
+       else if (strcmp (s, CP[151]) == 0)	/*depth*/
+-	ChangeSearchDepth ();
++	{
++	  if (sscanf (sx, "%*s %d", &MaxSearchDepth) == 1)
++	    TCflag = !(MaxSearchDepth > 0);
++	  else
++	    ChangeSearchDepth ();
++	}
+ #ifdef DEBUG
+       else if (strcmp (s, CP[147]) == 0)	/*debuglevel*/
+ 	ChangeDbLev ();

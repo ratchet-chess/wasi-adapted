@@ -1,0 +1,19 @@
+# GNU Chess 4.0.pl79, by Stuart Cracraft, John Stanback, Daryl Baker, Conor McCarthy, Mike McGann, and Chua Kong Sian
+# (1998). Source headers state "either version 2, or (at your option) any later version", and doc/COPYING is the GNU
+# General Public License, version 2. Debian slink orig tarball on snapshot.debian.org.
+url=https://snapshot.debian.org/archive/debian-archive/20090802T004153Z/debian/dists/slink/main/source/games/gnuchess_4.0.pl79.orig.tar.gz
+sha256=7da99862228f0d4c7e1aa9556406d0f82a805bc0036917c77a5ee4c32c5fb5dd
+dir=gnuchess-4.0.pl79
+license=GPL-2.0-or-later
+module=gnuchess.wasm
+# Built from the Makefile's gnuchessx target (-DNONDSP -DXBOARD), which speaks XBoard protocol 1 (no setboard, depth
+# instead of sd). The module speaks UCI through the XBoard shim (helper/uci_xboard.c) with UCI_XBOARD_EDIT, embeds the
+# English strings from misc/gnuchess.lang, and parses one-line `depth N`. Both builds take build-fix.patch (replacing
+# `extern int errno;` with <errno.h> for modern glibc). Natively `depth` prompts on a second line, while tools/xboard.ts
+# sends `depth N` on one line, so the gate parses one-line `depth N` in both builds for comparison.
+compare=positions
+go="depth 5"
+native=xboard
+xboard_depth=depth
+xboard_edit=1
+gate=depth-line.patch
