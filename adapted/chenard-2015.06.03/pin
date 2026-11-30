@@ -1,0 +1,26 @@
+# Chenard 2015.06.03, by Don Cross: the author's first git commit, "Original Chenard source code copied from
+# Subversion, at version 2015.06.03". No file in the tree states its terms; the author's web site puts the source in
+# the public domain, asking that his name and the site's address stay in distributed works, quoted in LICENSE.
+url=https://github.com/cosinekitty/chenard
+commit=3fff4960df72ae86125167ee9d42648f60143e1d
+dir=.
+license=LicenseRef-Chenard-Public-Domain
+module=chenard.wasm
+# src/kbd.h is a DOS keyboard header that only the DOS front ends include, which this build leaves out.
+drop=src/kbd.h
+# The xboard engine (linux/xsourcefiles) speaks XBoard protocol 2 with setboard, usermove, memory, sd and st, and
+# polls its input with select() every 5000 calls of DebugPly. The module speaks UCI through the XBoard shim, which
+# hears it in place of select(). The module turns the compiled-in opening book off: it answers at once, which hides
+# the search from a movetime, and the shim sends no option for it. Positions are FENs with move counters, since
+# setboard takes six fields; a set-up board skips the book in the native build too.
+compare=positions
+go="depth 6"
+native=xboard
+xboard_usermove=1
+# The gate, under decision chenard-node-gate, does two things in both compared builds. Its thinking lines come only
+# when a root move raises the best score, so none holds the nodes of the root moves searched after that; the gate
+# fills the empty ReportComputerStats with one thinking line after each search, holding all its evaluated nodes, which
+# both sides read as the last line. And ChessRandom, which shuffles the root moves before an unstable sort
+# (searchBias defaults to 1) and picks book moves, is seeded from time(NULL); the gate seeds it with 1. The module
+# keeps the empty stub and the clock's seed.
+gate=gate.patch

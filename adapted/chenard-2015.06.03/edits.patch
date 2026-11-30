@@ -1,0 +1,125 @@
+--- a/src/chess.h	2015-06-14 10:18:05.000000000 -0500
++++ b/src/chess.h	2026-11-29 21:36:50.439563109 -0600
+@@ -25,7 +25,14 @@
+ 
+ // The Mac OS X build is basically the same as the Linux build,
+ // so I define CHENARD_LINUX as a helper for conditional compilation.
++#ifdef __wasi__
++    // UCI over WASI: wasi-libc has the Linux names this code uses (strcasecmp, gettimeofday, nanosleep),
++    // and the XBoard shim takes stdin and stdout and speaks UCI to the host (helper/uci_xboard.h).
++    #define CHENARD_LINUX   1
++    #include "uci_xboard.h"
++#else
+ #define CHENARD_LINUX   (defined(__linux__) || defined(__APPLE__))    
++#endif
+ 
+ #if CHENARD_LINUX
+ 	#define stricmp strcasecmp
+--- a/src/uixboard.cpp	2015-06-14 10:18:05.000000000 -0500
++++ b/src/uixboard.cpp	2026-11-29 21:40:00.101732064 -0600
+@@ -42,7 +42,12 @@
+     if (adHocTextEnabled) {
+         va_list argptr;
+         va_start (argptr, format);
++#ifdef __wasi__
++        // UCI over WASI: the shim renames stdout but not vprintf, so the text goes to stdout by name
++        vfprintf (stdout, format, argptr);
++#else
+         vprintf (format, argptr);
++#endif
+         va_end (argptr);
+         
+         printf ("\n");
+--- a/src/xchenard.cpp	2015-06-14 10:18:05.000000000 -0500
++++ b/src/xchenard.cpp	2026-11-29 21:59:15.386145262 -0600
+@@ -31,7 +31,12 @@
+ #include "uixboard.h"
+ #include "lrntree.h"
+ 
++#ifdef __wasi__
++// UCI over WASI: the version is the compile date, and a module's compile date is its commit's; name the release
++const char * const CHENARD_VERSION = "2015.06.03";
++#else
+ const char * const CHENARD_VERSION = ConvertDateToVersion(__DATE__);
++#endif
+ const char * const OPTION_OPENING_BOOK = "Use opening book";
+ bool OpeningBookEnableState = true;
+ 
+@@ -61,7 +66,12 @@
+         double absoluteTime = 0.01 * ChessTime();
+ 
+         printf ("# Chenard(%7.2lf): ", absoluteTime);      // prefix required for all debug output: assumes all calls are a complete line.
++#ifdef __wasi__
++        // UCI over WASI: the shim renames stdout but not vprintf, so the line goes to stdout by name
++        vfprintf (stdout, format, args);
++#else
+         vprintf (format, args);
++#endif
+ 
+         va_end (args);
+     }
+@@ -275,6 +285,10 @@
+ 
+ bool IsInputReady()
+ {
++#ifdef __wasi__
++    // UCI over WASI: the shim says whether a line waits, in place of select() on stdin
++    return uci_xboard_poll() != 0;
++#endif
+     const int STANDARD_INPUT = 0;
+     fd_set fd;
+     timeval noblock;      
+@@ -662,6 +676,13 @@
+ void SetDepthCommand (const char *rest)
+ {
+     int depth = atoi(rest);
++#ifdef __wasi__
++    // UCI over WASI: the shim sends sd 99 for a search with no depth; keep it inside the search's level arrays,
++    // at the depth a timed search allows
++    if (depth > NODES_ARRAY_SIZE/4 - 1) {
++        depth = NODES_ARRAY_SIZE/4 - 1;
++    }
++#endif
+     if (depth > 0) {
+         TheComputerPlayer.SetSearchDepth (depth);
+     }
+@@ -1069,10 +1090,39 @@
+ }
+ 
+ 
++#ifdef __wasi__
++// UCI over WASI: reads the thinking line `depth score cs nodes pv`, whose score is in tenths of a pawn, as the shim's
++// line with the score in centipawns and a mate as 100000 + moves
++static int xboard_line (const char *line, char *out, size_t size)
++{
++    int depth, score, cs, n = 0;
++    unsigned nodes;
++    if (sscanf (line, "%d %d %d %u%n", &depth, &score, &cs, &nodes, &n) != 4 || n == 0) {
++        return 0;
++    }
++    long shown = 10L * score;
++    if (score >= WON_FOR_WHITE) {
++        shown = 100000L + 1 + (WHITE_WINS - score) / WIN_DELAY_PENALTY / 2;
++    } else if (score <= WON_FOR_BLACK) {
++        shown = -100000L - 1 - (score - BLACK_WINS) / WIN_DELAY_PENALTY / 2;
++    }
++    snprintf (out, size, "%d %ld %d %u%s", depth, shown, cs, nodes, line + n);
++    return 1;
++}
++#endif
++
+ int main (int argc, const char *argv[])
+ {
+     char verb [MAX_XBOARD_LINE];
+ 
++#ifdef __wasi__
++    // UCI over WASI: take stdin and stdout for the XBoard shim, which reads the engine's features
++    static const uci_xboard_engine shim = { "Chenard", "Don Cross", 0, xboard_line };
++    uci_xboard_start (&shim);
++    // UCI over WASI: the compiled-in book answers at once and hides the search from a movetime, and a UCI GUI
++    // brings its own book, so the module searches every move; the shim sends no option to turn it off
++    OpeningBookEnableDisable (false);
++#endif
+     TheUserInterface.SetComputerChessPlayer (&TheComputerPlayer);
+     TheComputerPlayer.oppTime_SetEnableFlag();  // This just allows us to get predictions of opponent's move; whether we do pondering is a separate issue.
+ 

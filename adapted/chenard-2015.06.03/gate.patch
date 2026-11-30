@@ -1,0 +1,36 @@
+--- a/src/crand.cpp	2015-06-14 10:18:05.000000000 -0500
++++ b/src/crand.cpp	2026-11-29 21:37:16.060505767 -0600
+@@ -34,7 +34,8 @@
+     if ( firstTime )
+     {
+         firstTime = 0;
+-        Seed = INT32 ( time(NULL) );
++        // the gate: a fixed seed in place of the clock, so both builds shuffle the root moves alike
++        Seed = 1;
+     }
+     
+     if ( n <= 0 )
+--- a/src/uixboard.cpp	2015-06-14 10:18:05.000000000 -0500
++++ b/src/uixboard.cpp	2026-11-29 21:55:58.576621241 -0600
+@@ -311,14 +311,19 @@
+ }
+ 
+ void ChessUI_xboard::ReportComputerStats ( 
+-    INT32   /*thinkTime*/,
++    INT32   thinkTime,
+     UINT32  /*nodesVisited*/,
+-    UINT32  /*nodesEvaluated*/,
++    UINT32  nodesEvaluated,
+     UINT32  /*nodesGenerated*/,
+     int     /*fwSearchDepth*/,
+     UINT32  /*vis*/ [NODES_ARRAY_SIZE],
+     UINT32  /*gen*/ [NODES_ARRAY_SIZE] )
+ {
++    // the gate: one thinking line after the search with the whole search's nodes evaluated, which the thinking lines
++    // during the search miss after the last change of best move; the score is not known here and reads 0
++    if (thinkingDisplayEnabled) {
++        printf ("%d 0 %d %u\n", levelCache, int(thinkTime), unsigned(nodesEvaluated));
++    }
+ }
+ 
+ void ChessUI_xboard::ReportSpecial ( const char * /*message*/ )

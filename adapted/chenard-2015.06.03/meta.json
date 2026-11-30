@@ -1,0 +1,96 @@
+{
+  "name": "Chenard",
+  "version": "2015.06.03",
+  "historical": true,
+  "eval": "hce",
+  "date": "2015-06-03",
+  "year": 2015,
+  "originalAuthors": [
+    "Don Cross"
+  ],
+  "originalLanguage": "C++",
+  "originalLicenseNote": "Built from Don Cross's first commit to his git repo, which holds Chenard as his Subversion repository had it at version 2015.06.03. No file in the tree states its terms; the Chenard web site says the source is public domain and asks that his name and the site's address, http://cosinekitty.com/chenard/, stay intact in distributed works, quoted in LICENSE.",
+  "cpwPage": "Chenard",
+  "blurb": "Chenard is Don Cross's didactic C++ chess program, begun in 1993 and kept up for two decades, here as its xboard engine at version 2015.06.03. On a 12x12 mailbox with piece flags packed into each square, it searches by plain alpha-beta, with separate routines for White and Black instead of negamax, iterative deepening on a full window, a transposition table per side, and a quiescence search of captures and checks. Its move ordering uses killers and history, and its evaluation, largely parameters of a gene that its genetic-algorithm framework can evolve, weighs material, king safety, pawn structure, piece placement and tactical motifs such as knight forks, with a separate evaluation that mates a lone king. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build of linux/xsourcefiles (xchenard) without C++ exceptions, which it never throws, leaving out lichess.cpp, the sockets of a network player that xchenard never makes. Guarded edits route stdio through helper/uci_xboard.h and its two vprintf calls to the shim's stdout, poll the shim in IsInputReady in place of select(), clamp sd to the search's level arrays, turn the compiled-in opening book off, since it answers at once and hides the search from a movetime, name the version 2015.06.03 in place of the compile date, and rewrite the thinking line's score from tenths of a pawn to centipawns and mates. The native build is compared over XBoard at depth 6 on FEN positions, which skip its compiled-in opening book, with a gate that, in both builds, seeds ChessRandom with 1 in place of the clock and prints one thinking line after each search with all its evaluated nodes, which its own lines miss after the last change of best move. The module keeps the clock's seed, so it shuffles its root moves differently each run, as the engine does. No gene, training, endgame database or ini file; Hash is the memory command.",
+  "features": [
+    {
+      "key": "Mailbox",
+      "label": "12x12 Mailbox",
+      "group": "Board",
+      "implementation": "A 144-square board with a two-square border, each square a 32-bit word of disjoint piece flags, color bits and a piece-list index."
+    },
+    {
+      "key": "Alpha-Beta",
+      "label": "Alpha-Beta",
+      "group": "Search",
+      "implementation": "Plain alpha-beta, written as separate White and Black searches rather than negamax, with no extensions, reductions or forward pruning."
+    },
+    {
+      "key": "Iterative_Deepening",
+      "label": "Iterative Deepening",
+      "group": "Search",
+      "implementation": "Level-by-level root searches on a full window, stopping early on a forced win or loss and reusing the predicted line after the expected reply."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Captures and Checks",
+      "group": "Search",
+      "implementation": "A horizon search of captures and promotions, with checking moves in its first plies and every move when in check near the horizon."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Tables",
+      "group": "Tables",
+      "implementation": "One table for White and one for Black, keyed by a 32-bit board hash, probing up to 16 entries on a collision, sized by the memory command."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killer Moves",
+      "group": "Ordering",
+      "implementation": "A killer-move bonus in move ordering, its weight one of the evolvable gene parameters."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "Per-side 4096-entry from-to history tables, halved before each search."
+    },
+    {
+      "key": "Lazy_Evaluation",
+      "label": "Lazy Evaluation",
+      "group": "Evaluation",
+      "implementation": "Material and king placement alone are returned when they already exceed beta by a safe margin."
+    },
+    {
+      "key": "King_Safety",
+      "label": "King Safety",
+      "group": "Evaluation",
+      "implementation": "Cautious or aggressive king tables chosen by the enemy's heavy pieces and minors, and penalties for holes around a castled king."
+    },
+    {
+      "key": "Pawn_Structure",
+      "label": "Pawn Structure",
+      "group": "Evaluation",
+      "implementation": "Per-pawn bonuses and penalties for structure and passed pawns, from gene-weighted terms."
+    },
+    {
+      "key": "Double_Attack",
+      "label": "Knight Forks",
+      "group": "Evaluation",
+      "implementation": "A scored guess at knight forks of the king, queen and rooks, weighted by an uncertainty gene."
+    },
+    {
+      "key": "Mop-up_Evaluation",
+      "label": "Mop-up Eval",
+      "group": "Evaluation",
+      "implementation": "A separate evaluation against a lone king that drives it from the center and brings the other king and pieces close."
+    },
+    {
+      "key": "Opening_Book",
+      "label": "Compiled-in Book",
+      "group": "Tables",
+      "implementation": "An opening tree compiled into the program, its move picked at random among the continuations not marked bad, skipped on a set-up board; off in the module."
+    }
+  ]
+}
