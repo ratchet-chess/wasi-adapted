@@ -1,7 +1,6 @@
 # GNU Chess 3.1, by Stuart Cracraft, John Stanback, and Hans Eric Sandström (June 1990). Winner of the C-Language
 # Division at UPCCC 1992 (7.5/8) and UPCCC 1993 (6.5/8). DOCUMENTATION/COPYING holds the 1986-1987 GNU Chess General
-# Public License (copyleft, requiring Corresponding Source in Section 3); copied verbatim to LICENSE because
-# tools/package.ts only searches root and doc/.
+# Public License (copyleft, requiring Corresponding Source in Section 3).
 url=https://www.ibiblio.org/pub/historic-linux/ftp-archives/tsx-11.mit.edu/Oct-07-1996/sources/usr.games/gnuchess-3.1.tar.gz
 sha256=9b9d4b9322cbfe9050c818e1f2eff08973f68ff1d10c836533ed3ec07ce328b3
 dir=.

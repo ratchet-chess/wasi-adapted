@@ -72,18 +72,21 @@ function findLicenseInDir(dir: string): string | undefined {
   return undefined;
 }
 
+const DOC_DIR_NAMES = ["doc", "documentation"];
+
 function findDocDir(dir: string): string | undefined {
   if (!existsSync(dir)) return undefined;
   const hit = readdirSync(dir, { withFileTypes: true }).find(
-    (e) => e.isDirectory() && e.name.toLowerCase() === "doc",
+    (e) => e.isDirectory() && DOC_DIR_NAMES.includes(e.name.toLowerCase()),
   );
   return hit ? join(dir, hit.name) : undefined;
 }
 
 /**
- * Finds an upstream license file in `treeDir/<pinDir>`, `treeDir`, a single non-`.git` top-level directory
- * inside `treeDir` (common for release archives), or `doc/` inside any of those directories. The pin's dir comes
- * first, because a pin can name one program's folder inside a repo of many, whose root license is not that program's.
+ * Finds an upstream license file in `treeDir/<pinDir>`, `treeDir`, or a single non-`.git` top-level directory
+ * inside `treeDir` (common for release archives), each with its `doc/` or `DOCUMENTATION/` folder before the next.
+ * The pin's dir comes first, because a pin can name one program's folder inside a repo of many, whose root license
+ * is not that program's (gnuchess-1989-08's DOCUMENTATION/COPYING inside unix-history-repo).
  */
 export function findUpstreamLicense(treeDir: string, pinDir?: string): string | undefined {
   if (!existsSync(treeDir)) return undefined;
@@ -105,13 +108,9 @@ export function findUpstreamLicense(treeDir: string, pinDir?: string): string | 
   for (const dir of bases) {
     const hit = findLicenseInDir(dir);
     if (hit) return hit;
-  }
-  for (const dir of bases) {
     const docDir = findDocDir(dir);
-    if (docDir) {
-      const hit = findLicenseInDir(docDir);
-      if (hit) return hit;
-    }
+    const docHit = docDir ? findLicenseInDir(docDir) : undefined;
+    if (docHit) return docHit;
   }
   return undefined;
 }
