@@ -1,0 +1,17 @@
+# GNU Chess 5.07, by Chua Kong Sian, Stuart Cracraft, Lukas Geyer, Simon Waters and David A. Wheeler (2003).
+# Source headers state "either version 2, or (at your option) any later version", and COPYING is the GNU General
+# Public License, version 2. Official GNU FTP release archive.
+url=https://ftp.gnu.org/gnu/chess/gnuchess-5.07.tar.gz
+sha256=b388e0265fe5ad3ee64da95b0dc0e28d943d29bfc95aa5c2cc7a7d57462d017e
+dir=gnuchess-5.07
+license=GPL-2.0-or-later
+module=gnuchess.wasm
+# Speaks XBoard protocol 2 (with setboard=1, depth instead of sd) and has no bench. The module speaks UCI through
+# the XBoard shim (helper/uci_xboard.c), aliasing sd to depth under __wasi__. Both builds take build-fix.patch
+# (matching input_thread's extern declaration) and a stub lexpgn.c (the archive omits flex's generated file, which
+# only pgnload and book add call). The native build is driven over XBoard with `depth N`.
+compare=positions
+go="depth 6"
+native=xboard
+xboard_depth=depth
+xboard_nodes='(?:^|\n)[0-9]+\.\s+(?:-?Mat\s*[0-9]+|-?[0-9]+)\s+[0-9]+\s+([0-9]+)'

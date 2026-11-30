@@ -1,0 +1,11 @@
+--- a/src/input.c
++++ b/src/input.c
+@@ -92,7 +92,7 @@
+   fgets(inputstr, MAXSTR, stdin);
+ }
+ 
+-static pthread_t input_thread;
++pthread_t input_thread;
+ 
+ /* Mutex and condition variable for thread communication */
+ 

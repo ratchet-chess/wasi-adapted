@@ -1,0 +1,94 @@
+{
+  "name": "GNU Chess",
+  "version": "5.07",
+  "historical": true,
+  "eval": "hce",
+  "date": "2003-08-07",
+  "year": 2003,
+  "originalAuthors": [
+    "Chua Kong Sian",
+    "Stuart Cracraft",
+    "Lukas Geyer",
+    "Simon Waters",
+    "David A. Wheeler"
+  ],
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from the official GNU FTP release tarball (gnuchess-5.07.tar.gz). Its source files state the GNU General Public License, version 2 or any later version, and COPYING holds version 2.",
+  "cpwPage": "GNU_Chess",
+  "blurb": "GNU Chess 5.07 is the August 2003 release of the Free Software Foundation's fifth-generation C engine, rewritten from Chua Kong Sian's Cobalt and Stuart Cracraft's Gazebo onto rotated bitboards. It searches with fail-soft principal variation search, aspiration windows, null move pruning with mate-threat extensions, check and king-threat extensions, razoring, futility pruning, and SEE-ordered quiescence, backed by a two-slot transposition table, pawn hash table, and lazy evaluation. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Single-threaded plain wasm32-wasip1 build. The engine keeps its own XBoard command loop; the XBoard shim speaks UCI to the host for it, replaces its pthread input thread with direct line reads, and polls the shim during search. A guarded sd alias maps protocol-2 depth limits to its depth command, and an output rewrite converts its second-precision thinking lines, mate strings, and four-tab PV continuations to standard XBoard form. Both builds apply a one-line build fix matching input_thread's extern declaration for modern GCC and link a stub lexpgn.c since the release tarball omits flex's generated file (used only for pgnload and book add). No opening book file.",
+  "features": [
+    {
+      "key": "Rotated_Bitboards",
+      "label": "Rotated Bitboards",
+      "group": "Board",
+      "implementation": "64-bit bitboards with 90-, 45-, and 315-degree rotated occupancy boards for sliding attack lookup."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Fail-soft principal variation search under iterative deepening."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "A 75-centipawn window around the previous iteration's root score, reopened to infinity on a fail."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Depth-2 reduction at non-PV nodes, extending by one ply when the null search detects a mate threat."
+    },
+    {
+      "key": "Extensions",
+      "label": "Search Extensions",
+      "group": "Search",
+      "implementation": "One-reply, check, king-threat (MateScan), promotion, recapture, 6th/7th-rank pawn, and useless-interposition extensions."
+    },
+    {
+      "key": "Razoring",
+      "label": "Razoring & Futility",
+      "group": "Search",
+      "implementation": "Depth-3 razoring by one ply and depth-2 futility pruning of weak moves outside the ending."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Captures and promotions ordered and pruned by static exchange evaluation."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killers & History",
+      "group": "Ordering",
+      "implementation": "Two quiet killer slots per ply and a depth-squared history table."
+    },
+    {
+      "key": "Static_Exchange_Evaluation",
+      "label": "SEE",
+      "group": "Ordering",
+      "implementation": "SwapOff exchange evaluator with X-ray attackers for capture ordering and quiescence."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "Two-table depth-preferred and always-replace transposition table keyed by 64-bit Zobrist hashes."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash",
+      "group": "Tables",
+      "implementation": "Separate pawn hash tables per side caching passed-pawn, weak-pawn, and structure scores."
+    },
+    {
+      "key": "Lazy_Evaluation",
+      "label": "Lazy Evaluation",
+      "group": "Evaluation",
+      "implementation": "Adaptive lazy margins cut off full positional evaluation when material lies far outside alpha-beta."
+    }
+  ]
+}
