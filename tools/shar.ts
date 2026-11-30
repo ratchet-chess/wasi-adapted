@@ -7,11 +7,12 @@
  * way `unshar` would without a shell: each `sed "s/^X//" >name <<'END'` or `cat >name <<'END'` block becomes a file,
  * and a shar's `wc -c` byte count for that file must match. Nothing else in the script is run or read.
  *
- *   bun tools/shar.ts <mbox> <out> <message-id>...
+ *   bun tools/shar.ts <mbox> <out> <issue>...
  *
- * writes the files of the named messages' shars into <out>, in the order given, and prints the newest of those
- * messages' Date headers as seconds since the epoch, for the tree's commit date. tools/adapted.sh runs it for a pin
- * that sets `shar`.
+ * writes the files of the named postings' shars into <out>, in the order given, and prints the newest of those
+ * messages' Date headers as seconds since the epoch, for the tree's commit date. A posting is named by its moderated
+ * group's issue, `v03i038`, which opens its Subject header (`Subject: v03i038:  gnuchess ...`); an issue that two
+ * messages claim is refused. tools/adapted.sh runs it for a pin that sets `shar`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -113,23 +114,28 @@ export function extractShar(body: string): SharFile[] {
   return files;
 }
 
-/** the shar files of the named messages, in the order named, and the newest message's date in epoch seconds */
+/** the shar files of the named issues, in the order named, and the newest message's date in epoch seconds */
 export function sharsFromMbox(text: string, ids: string[]): { files: SharFile[]; date: number } {
-  const byId = new Map<string, MboxMessage>();
+  for (const id of ids) {
+    if (!/^v\d+i\d+$/.test(id)) throw new Error(`${id} is not an issue such as v03i038`);
+  }
+  const byIssue = new Map<string, MboxMessage[]>();
   for (const msg of parseMbox(text)) {
-    const id = msg.headers.get("message-id");
-    if (id && !byId.has(id)) byId.set(id, msg);
+    const issue = /^(v\d+i\d+):/.exec(msg.headers.get("subject") ?? "")?.[1];
+    if (issue) byIssue.set(issue, [...(byIssue.get(issue) ?? []), msg]);
   }
   const files: SharFile[] = [];
   let date = 0;
   for (const id of ids) {
-    const msg = byId.get(id);
-    if (!msg) throw new Error(`the mbox has no message ${id}`);
+    const found = byIssue.get(id) ?? [];
+    if (!found.length) throw new Error(`the mbox has no issue ${id}`);
+    if (found.length > 1) throw new Error(`${found.length} messages claim issue ${id}`);
+    const msg = found[0]!;
     const parts = extractShar(msg.body);
-    if (!parts.length) throw new Error(`message ${id} holds no shar file`);
+    if (!parts.length) throw new Error(`issue ${id} holds no shar file`);
     files.push(...parts);
     const t = Date.parse(msg.headers.get("date") ?? "");
-    if (Number.isNaN(t)) throw new Error(`message ${id} has no readable Date header`);
+    if (Number.isNaN(t)) throw new Error(`issue ${id} has no readable Date header`);
     date = Math.max(date, Math.floor(t / 1000));
   }
   const seen = new Set<string>();
@@ -143,7 +149,7 @@ export function sharsFromMbox(text: string, ids: string[]): { files: SharFile[];
 if (import.meta.main) {
   const [mbox, out, ...ids] = process.argv.slice(2);
   if (!mbox || !out || !ids.length) {
-    console.error("usage: bun tools/shar.ts <mbox> <out> <message-id>...");
+    console.error("usage: bun tools/shar.ts <mbox> <out> <issue>...");
     process.exit(2);
   }
   // latin1 keeps every byte as one character, so byte counts and file contents survive 8-bit text

@@ -10,7 +10,7 @@
 #                    release that no git repo holds. fetch commits the unpacked tree to a local repo, dated by its
 #                    newest file, so the steps after it see a commit as for a git pin
 #   shar, mbox       with url and sha256, for a release that survives only as Usenet shell archives: mbox is the
-#                    mbox's path inside the archive, and shar the Message-IDs of the posting's parts, in order.
+#                    mbox's path inside the archive, and shar the posting's parts by issue (v03i038), in order.
 #                    fetch reads each part's here-documents as text (tools/shar.ts), never running a shar, checks
 #                    each file against its shar's byte count, and dates the tree by the newest part's Date header
 #   dir              the folder of that repo that edits.patch applies to (default .)
@@ -186,7 +186,7 @@ case "$cmd" in
         [ -n "$mbox" ] || { echo "$folder/pin: shar needs mbox, the mbox's path inside the archive" >&2; exit 2; }
         [ -f "$unpacked/$mbox" ] || { echo "$folder/pin: the archive has no $mbox" >&2; exit 2; }
         # the shars are read as text and never run; the tree's date is the newest message's Date header
-        # shellcheck disable=SC2086 # shar is a list of message IDs
+        # shellcheck disable=SC2086 # shar is a list of issues
         date=$(bun "$here/tools/shar.ts" "$unpacked/$mbox" "$work/repo" $shar)
         rm -rf "$unpacked"
       else

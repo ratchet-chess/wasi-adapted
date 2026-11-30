@@ -32,7 +32,7 @@ engine at one version:
 
 * **`pin`:** the engine's public repo and the commit, or for a release that no repo holds its archive and the
   archive's sha256, or for a release posted to Usenet the mbox archive that holds its shell archives and their
-  Message-IDs; its license; and how the two builds are compared.
+  issue numbers; its license; and how the two builds are compared.
 * **`edits.patch`:** the edits. Each one is under the target's guard, with a comment that opens `UCI over WASI:`.
 * **`build.sh`:** builds the native engine and the module from the same tree.
 * **`meta.json`:** curated provenance, blurb, and 8-15 Chess Programming Wiki features; `bun tools/meta.ts`
