@@ -1,0 +1,24 @@
+# Amundsen 0.65.1, by John Bergbom (2008-02-21). README states "copyrighted by John Bergbom and is distributed under
+# the GNU General Public License version 2, see the file COPYING for more details"; COPYING is GPL version 2, with
+# no "or any later version" clause. timeoday.c (Windows-only, unused here) carries Eric Backus's permissive notice.
+# No git repo holds 0.65.1; this is the upstream release archive as kept by the Wayback Machine.
+url=https://web.archive.org/web/20110526162447id_/http://www.bergbomconsulting.se/chess/amundsen-0.65.1.tar.gz
+sha256=aad903006b89da2515a8929b77fda6bcfbc79c05e1c09a37557edd2f433b1ede
+dir=amundsen-0.65.1
+license=GPL-2.0-only
+module=amundsen.wasm
+# Amundsen speaks XBoard protocol 2 (setboard=1) and has no bench. Its XBoard thinking lines print `0 0` for time
+# and nodes, while postanalysis prints `Visited nodes tot = N` before each move; the WASI output rewriter turns that
+# summary into a thinking line for the shim, and native comparison extracts the same field with xboard_nodes.
+compare=positions
+go="depth 6"
+native=xboard
+xboard_nodes='Visited nodes tot = ([0-9]+)'
+# Two things besides the search differ between native x86-64 and wasm32:
+# 1. Amundsen seeds libc rand() from time(NULL) and uses rand() to generate Zobrist tables and break root ties, so
+#    wall time and glibc vs. musl rand() diverge.
+# 2. eval.c calls generate_horizontal_moves() (which returns a 64-bit bitboard) without including genmoves.h; native
+#    C89 truncates the implicit int return to 32 bits (undefined behavior), whereas WebAssembly requires the exact
+#    64-bit signature (included under __wasi__).
+# The gate fixes both for comparison; the shipped module keeps upstream slump.c and includes genmoves.h under __wasi__.
+gate=compare-fix.patch

@@ -1,0 +1,61 @@
+diff -ruN a/eval.c b/eval.c
+--- a/eval.c	2008-02-21 17:00:00.000000000 -0600
++++ b/eval.c	2026-11-29 20:40:43.864147562 -0600
+@@ -1,4 +1,5 @@
+ #include "eval.h"
++#include "genmoves.h"
+ #include "parse.h"
+ #include "bitboards.h"
+ #include "hash.h"
+diff -ruN a/slump.c b/slump.c
+--- a/slump.c	2008-02-21 17:00:00.000000000 -0600
++++ b/slump.c	2026-11-29 20:40:43.864064261 -0600
+@@ -8,37 +8,22 @@
+ #endif
+ #include "misc.h"
+ 
+-/* This function initiates a seed for random number generation. The
+-   seed is taken from the system time. */
+-void init_random_seed() {
+-  time_t *t;
+-  char *str;
++static unsigned int gate_rng = 1;
+ 
+-  t = (time_t *) malloc(1*sizeof(time_t));
+-  if (time(t) == -1)
+-    perror("Could not get system time.");
+-  else {
+-    str = (char *) malloc(100*sizeof(char));
+-    sprintf(str,"Random seed: %d\n",(unsigned int)*t);
+-    infolog(str);
+-    free(str);
+-    srand((unsigned int)*t);
+-  }
+-  free(t);
++static int gate_rand(void) {
++  gate_rng = gate_rng * 1103515245u + 12345u;
++  return (int)((gate_rng >> 16) & 0x7fff);
++}
++
++void init_random_seed() {
++  gate_rng = 1;
+ }
+ 
+-/*--------------------------------------------------------
+- | This function returns a number between zero and high. |
+- --------------------------------------------------------*/
+ int get_random_number(int high) {
+-  return (int) ((high+1)*(rand()/(RAND_MAX+1.0)));
++  return (int) ((high+1)*(gate_rand()/(32767+1.0)));
+ }
+ 
+-/*------------------------------------------------
+- | This function returns a 64 bit random number. |
+- ------------------------------------------------*/
+ int64 rand64() {
+-  return rand() ^ ((int64) rand() << 15) ^ ((int64) rand() << 30)
+-    ^ ((int64) rand() << 45) ^ ((int64) rand() << 60);
++  return gate_rand() ^ ((int64) gate_rand() << 15) ^ ((int64) gate_rand() << 30)
++    ^ ((int64) gate_rand() << 45) ^ ((int64) gate_rand() << 60);
+ }
+-

@@ -1,0 +1,109 @@
+{
+  "name": "Amundsen",
+  "version": "0.65.1",
+  "historical": true,
+  "eval": "hce",
+  "date": "2008-02-21",
+  "year": 2008,
+  "originalAuthors": [
+    "John Bergbom"
+  ],
+  "affiliation": "Royal Institute of Technology (KTH), Stockholm",
+  "originalLanguage": "C",
+  "originalLicenseNote": "Built from John Bergbom's amundsen-0.65.1.tar.gz release archive as preserved by the Wayback Machine. README states the GNU General Public License version 2 and COPYING is GPL version 2 (no later-version clause). Windows-only timeoday.c carries Eric Backus's permissive notice and is not compiled here.",
+  "cpwPage": "Amundsen",
+  "blurb": "Amundsen 0.65.1 is John Bergbom's February 2008 C rotated-bitboard engine, originally started as a KTH Stockholm course project (first called Jonte). It uses 8-bit line-occupancy rotated bitboards and 16-bit lookup tables for bitscans and popcount, pairing PVS with aspiration windows, adaptive null-move pruning, AEL futility/razoring, late-move reductions, separate transposition and refutation tables, a SEE swap move generator for captures and quiescence, and a Crafty-inspired evaluation with pawn hashing. Adapted to UCI over WASI through the XBoard shim.",
+  "fidelityNotes": "Plain wasm32-wasip1 build speaking UCI through the XBoard shim (helper/uci_xboard.c) and the C poll helper. Log file writes (infolog, testsuitelog, resultlog) are disabled under __wasi__, periodic search checks poll uci_xboard_poll(), and an output rewriter turns Amundsen's `Visited nodes tot = N` summary into a thinking line for the shim. Because upstream seeds libc rand() from time(NULL) for Zobrist keys and tie-breaks, and eval.c calls 64-bit generate_horizontal_moves() without its prototype (truncated to 32-bit int natively, declared under __wasi__ for wasm-ld), compare-fix.patch aligns both during comparison while the shipped module keeps upstream slump.c.",
+  "features": [
+    {
+      "key": "Rotated_Bitboards",
+      "label": "Rotated Bitboards",
+      "group": "Board",
+      "implementation": "Rotated bitboards (0, 90, NE, NW) with 8-bit line-occupancy attack lookup tables and 16-bit bitscan/popcount tables."
+    },
+    {
+      "key": "Principal_Variation_Search",
+      "label": "PVS",
+      "group": "Search",
+      "implementation": "Principal variation search with iterative deepening."
+    },
+    {
+      "key": "Aspiration_Windows",
+      "label": "Aspiration Windows",
+      "group": "Search",
+      "implementation": "Seven-state aspiration window machine around a half-pawn root window, widening on fail-low or fail-high."
+    },
+    {
+      "key": "Null_Move_Pruning",
+      "label": "Null Move Pruning",
+      "group": "Search",
+      "implementation": "Adaptive null-move pruning (R=3 in the upper tree) with quiescence at the leaf and mate-threat extensions."
+    },
+    {
+      "key": "AEL-Pruning",
+      "label": "AEL Pruning",
+      "group": "Search",
+      "implementation": "Heinz's futility pruning, extended futility pruning, and limited razoring near the leaves."
+    },
+    {
+      "key": "Late_Move_Reductions",
+      "label": "Late Move Reductions",
+      "group": "Search",
+      "implementation": "Reduces late non-tactical moves with full-depth re-search and extension on fail-high."
+    },
+    {
+      "key": "Check_Extensions",
+      "label": "Extensions",
+      "group": "Search",
+      "implementation": "Extends checks, mate threats from null-move search, and pawn pushes to the seventh rank."
+    },
+    {
+      "key": "Quiescence_Search",
+      "label": "Quiescence Search",
+      "group": "Search",
+      "implementation": "Swap-generated capture quiescence with futility pruning, full evasion handling when in check, and mate scores."
+    },
+    {
+      "key": "SEE_-_The_Swap_Algorithm",
+      "label": "SEE Swap",
+      "group": "Ordering",
+      "implementation": "Static exchange swap routine generates and orders captures in both full-width and quiescence search."
+    },
+    {
+      "key": "Killer_Heuristic",
+      "label": "Killer Moves",
+      "group": "Ordering",
+      "implementation": "Per-depth killer move slots updated on quiet beta cutoffs."
+    },
+    {
+      "key": "History_Heuristic",
+      "label": "History Heuristic",
+      "group": "Ordering",
+      "implementation": "Color- and square-indexed history table incremented by depth-weighted powers of two on cutoffs."
+    },
+    {
+      "key": "Transposition_Table",
+      "label": "Transposition Table",
+      "group": "Tables",
+      "implementation": "524,288-entry Zobrist transposition table storing bounds, best move, and repetition counts."
+    },
+    {
+      "key": "Refutation_Table",
+      "label": "Refutation Table",
+      "group": "Tables",
+      "implementation": "Separate 131,072-entry refutation table paired with the main transposition table."
+    },
+    {
+      "key": "Pawn_Hash_Table",
+      "label": "Pawn Hash",
+      "group": "Tables",
+      "implementation": "8,192-entry pawn structure cache storing pawn scores, passed pawns, weak pawns, holes, and open files."
+    },
+    {
+      "key": "Evaluation",
+      "label": "Crafty-Style Eval",
+      "group": "Evaluation",
+      "implementation": "Piece-square tables, knight outposts, rook on open/seventh files, passed and hidden passed pawns, king tropism, and piece/pawn trading incentives."
+    }
+  ]
+}

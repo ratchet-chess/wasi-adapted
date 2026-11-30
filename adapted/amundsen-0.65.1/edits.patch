@@ -1,0 +1,216 @@
+diff -ruN a/alfabeta.c b/alfabeta.c
+--- a/alfabeta.c	2008-02-21 17:00:00.000000000 -0600
++++ b/alfabeta.c	2026-11-29 20:40:43.860442461 -0600
+@@ -1,7 +1,8 @@
+ #include "alfabeta.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+-#ifndef _MSC_VER
++#if !defined(_MSC_VER) && !defined(__wasi__)
++/* UCI over WASI: unused sys/resource.h omitted under WASI */
+ #include <sys/resource.h>
+ #endif
+ #include "makemove.h"
+@@ -612,6 +613,13 @@
+    ----------------------------------------*/
+   if (abort_search)
+     return 0;
++#ifdef __wasi__
++  /* UCI over WASI: poll the XBoard shim so stop, isready, and movetime expiry end the search promptly */
++  if ((visited_nodes & 2047) == 0 && uci_xboard_poll()) {
++    abort_search = 1;
++    return 0;
++  }
++#endif
+   if (visited_nodes - node_count_at_last_check
+       >= NODES_TO_SEARCH_BETWEEN_TIME_CHECKS) {
+     node_count_at_last_check = visited_nodes;
+diff -ruN a/bitboards.h b/bitboards.h
+--- a/bitboards.h	2008-02-21 17:00:00.000000000 -0600
++++ b/bitboards.h	2026-11-29 20:40:43.859926348 -0600
+@@ -1,6 +1,12 @@
+ #ifndef _BITBOARDS_
+ #define _BITBOARDS_
+ 
++#ifdef __wasi__
++/* UCI over WASI: the XBoard shim takes stdin and stdout, and speaks UCI to the host (helper/uci_xboard.h) */
++#include "uci_xboard.h"
++extern int amundsen_xboard_line(const char *line, char *out, size_t size);
++#endif
++
+ typedef long long int int64;
+ typedef int64 bitboard;
+ 
+diff -ruN a/chess.c b/chess.c
+--- a/chess.c	2008-02-21 17:00:00.000000000 -0600
++++ b/chess.c	2026-11-29 20:40:43.859967899 -0600
+@@ -15,6 +15,10 @@
+ #endif
+ 
+ int main(int argc, char **argv) {
++#ifdef __wasi__
++  /* UCI over WASI: start the XBoard shim before setbuf and any output */
++  uci_xboard_start(&(uci_xboard_engine){ "Amundsen 0.65.1", "John Bergbom", 0, amundsen_xboard_line });
++#endif
+   setbuf(stdin,NULL);      //set unbuffered input
+   setbuf(stdout,NULL);     //set unbuffered output
+ 
+diff -ruN a/eval.c b/eval.c
+--- a/eval.c	2008-02-21 17:00:00.000000000 -0600
++++ b/eval.c	2026-11-29 20:40:43.860063459 -0600
+@@ -7,6 +7,10 @@
+ 
+ /* If endgame == 0 there is no special endgame. Otherwise the number tells us
+    what kind of endgame we are dealing with. See eval.h for endgame types. */
++#ifdef __wasi__
++/* UCI over WASI: prototype for generate_horizontal_moves; a wasm module traps on signature mismatch */
++#include "genmoves.h"
++#endif
+ int endgame = 0;
+ 
+ /* Before the search the material values of the pieces and pawns are
+diff -ruN a/makemove.c b/makemove.c
+--- a/makemove.c	2008-02-21 17:00:00.000000000 -0600
++++ b/makemove.c	2026-11-29 20:40:43.860136669 -0600
+@@ -3,6 +3,10 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include "hash.h"
++#ifdef __wasi__
++/* UCI over WASI: prototype for showboard; a wasm module traps on signature mismatch */
++#include "display.h"
++#endif
+ 
+ extern bitboard square[64];
+ extern int64 CHANGE_COLOR;
+diff -ruN a/misc.c b/misc.c
+--- a/misc.c	2008-02-21 17:00:00.000000000 -0600
++++ b/misc.c	2026-11-29 20:40:43.860348321 -0600
+@@ -17,6 +17,11 @@
+ extern bitboard black_squares;
+ 
+ void infolog(const char *text) {
++#ifdef __wasi__
++  /* UCI over WASI: a module has no files; skip log writes that would dereference a NULL FILE* */
++  (void)text;
++  return;
++#else
+   FILE *fp;
+   const char *filename = INFOLOGFILE;
+ 
+@@ -25,10 +30,16 @@
+     fprintf(stderr,"Could not open %s\n",INFOLOGFILE);
+   fprintf(fp,"%s\n",text);
+   fclose(fp);
++#endif
+ }
+ 
+ /* Prints without a newline at the end. */
+ void testsuitelog(const char *text) {
++#ifdef __wasi__
++  /* UCI over WASI: a module has no files; skip testsuite log writes */
++  (void)text;
++  return;
++#else
+   FILE *fp;
+   const char *filename = TESTSUITELOGFILE;
+ 
+@@ -37,6 +48,7 @@
+     fprintf(stderr,"Could not open %s\n",INFOLOGFILE);
+   fprintf(fp,"%s",text);
+   fclose(fp);
++#endif
+ }
+ 
+ #ifdef AM_DEBUG
+@@ -53,6 +65,11 @@
+ #endif
+ 
+ void resultlog(int status, int color, int white, int black) {
++#ifdef __wasi__
++  /* UCI over WASI: a module has no files; skip result log writes */
++  (void)status; (void)color; (void)white; (void)black;
++  return;
++#else
+   FILE *fp;
+   const char *filnamn = RESULTLOGFILE;
+   char *str;
+@@ -81,6 +98,7 @@
+   fprintf(fp,"%s\n",str);
+   fclose(fp);
+   free(str);
++#endif
+ }
+ 
+ int draw_score() {
+diff -ruN a/parse.c b/parse.c
+--- a/parse.c	2008-02-21 17:00:00.000000000 -0600
++++ b/parse.c	2026-11-29 20:40:43.860581262 -0600
+@@ -2048,7 +2048,12 @@
+ #endif
+     if (mode != XBOARD_MODE)
+       fprintf(stderr,">");
++#ifdef __wasi__
++    /* UCI over WASI: exit cleanly if the shim closes stdin */
++    if (!fgets(input, 100, stdin)) break;
++#else
+     fgets(input,100,stdin);   //reads a whole line
++#endif
+     input[strlen(input)-1] = '\0';   //remove trailing newline
+ 
+     /*//showboard(board);
+@@ -2445,3 +2450,40 @@
+   free(historik);
+   free(board);
+ }
++
++#ifdef __wasi__
++/*
++ * UCI over WASI: translate Amundsen's thinking lines and post-search summary into the XBoard thinking line format
++ * uci_xboard.c expects. Amundsen prints `0 0` for time and nodes on its XBoard thinking lines and prints the real
++ * elapsed time (`Elapsed time = ms`) and total nodes (`Visited nodes tot = N`) right before `move ...`.
++ */
++static int amundsen_xboard_score(int v) {
++  if (v > INFTY - 150) return 100000 + (INFTY - v + 1) / 2;
++  if (v < -INFTY + 150) return -100000 - (INFTY + v) / 2;
++  return v;
++}
++
++int amundsen_xboard_line(const char *line, char *out, size_t size) {
++  static int depth = 0, score = 0, cs = 0;
++  int d, v, ms, nodes, n;
++
++  if (sscanf(line, "Elapsed time = %d", &ms) == 1) {
++    cs = ms / 10;
++    return -1;
++  }
++  if (sscanf(line, "Visited nodes tot = %d", &nodes) == 1) {
++    snprintf(out, size, "%d %d %d %d", depth, score, cs, nodes);
++    depth = 0;
++    score = 0;
++    cs = 0;
++    return 1;
++  }
++  if (sscanf(line, "%d %d 0 0%n", &d, &v, &n) == 2) {
++    depth = d;
++    score = amundsen_xboard_score(v);
++    snprintf(out, size, "%d %d 0 0%s", depth, score, line + n);
++    return 1;
++  }
++  return 0;
++}
++#endif
+diff -ruN a/slump.h b/slump.h
+--- a/slump.h	2008-02-21 17:00:00.000000000 -0600
++++ b/slump.h	2026-11-29 20:40:43.860172830 -0600
+@@ -2,6 +2,10 @@
+ #define _SLUMP_
+ 
+ #include "bitboards.h"
++#ifdef __wasi__
++/* UCI over WASI: prototype for time(); a wasm module traps on signature mismatch */
++#include <time.h>
++#endif
+ 
+ void init_random_seed(void);
+ int get_random_number(int high);
