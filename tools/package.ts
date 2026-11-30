@@ -379,7 +379,7 @@ export function packageEngine(opts: PackageOptions): PackageResult {
   // A GPL engine whose license file is another text, such as the LGPL's while its files name the GPL, ships the
   // GPL's text after it. Only GPL-3 engines may append adapted/COPYING (which is GPLv3).
   const namesGpl = /\bGPL\b/i.test(pin.license);
-  const gplTitle = /^\s*GNU GENERAL PUBLIC LICENSE\s*$/m;
+  const gplTitle = /^\s*GNU(?:\s+CHESS)?\s+GENERAL PUBLIC LICENSE\s*$/m;
   let gplNotice = "";
   if (namesGpl && !gplTitle.test(licenseBody)) {
     if (isGpl3(pin.license)) {

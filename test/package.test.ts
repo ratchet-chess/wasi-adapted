@@ -353,4 +353,27 @@ describe("packageEngine", () => {
       assert.ok(!entries.includes(`${id}-source/simde-headers.txt`));
     });
   });
+
+  it("accepts the GNU Chess General Public License header and packages Corresponding Source", () => {
+    withTempDir((dir) => {
+      setupFakeRoot(dir);
+      const id = "gnuchess-3.1";
+      const folder = setupAdaptedFolder(dir, id, "LicenseRef-GNU-Chess-GPL");
+      const workDir = join(dir, "tmp", "adapted", id);
+      mkdirSync(join(workDir, "repo"), { recursive: true });
+      mkdirSync(join(workDir, "edited"), { recursive: true });
+      mkdirSync(join(workDir, "out"), { recursive: true });
+      writeFileSync(
+        join(folder, "LICENSE"),
+        "\t\t GNU CHESS GENERAL PUBLIC LICENSE\n\n Copyright (C) 1986,1987 Free Software Foundation, Inc.\n",
+      );
+      writeFileSync(join(workDir, "edited", "gnuchess.c"), "int main(void) { return 0; }\n");
+      writeFileSync(join(workDir, "out", `${id}.wasm`), MINIMAL_WASM);
+
+      const { outDir, packaged } = packageEngine({ folder, root: dir, out: join(dir, "dist") });
+      assert.ok(packaged.includes(`${id}-source.tar.gz`));
+      const licenseText = readFileSync(join(outDir, `${id}-LICENSE.txt`), "utf8");
+      assert.match(licenseText, /GNU CHESS GENERAL PUBLIC LICENSE/);
+    });
+  });
 });
