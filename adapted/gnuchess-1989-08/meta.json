@@ -47,7 +47,8 @@
   "knownIssues": [
     "It always promotes to a queen and reads no promotion piece, so an opponent's underpromotion reaches it as a queen's promotion and its board then differs from the game's.",
     "When its search scores the game as lost to mate, it writes no move, names the winner and ends its program, so the module answers `bestmove 0000`.",
-    "It ends its program once a game reaches 240 plies, so in a longer game the module stops answering."
+    "It ends its program once a game reaches 240 plies, so in a longer game the module stops answering.",
+    "Its move generator, move.c as 4.3BSD-Reno's Makefile builds it, makes no en passant capture: it never plays one and rejects an opponent's, so its board then differs from the game's."
   ],
   "features": [
     {
