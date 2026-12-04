@@ -72,6 +72,9 @@ export interface GoForms {
   nodes?: string | null;
 }
 
+/** the FEN fields a GUI sends this engine in `position fen`, where it misreads the moves after a six-field FEN */
+export type FenFields = 4 | 5;
+
 export interface ProbeHint {
   depths: number[];
   defaultDepth: number;
@@ -111,6 +114,7 @@ export interface EngineMeta {
   features: CpwFeature[];
   probe?: ProbeHint;
   goForms?: GoForms;
+  fenFields?: FenFields;
   /** what the engine as released does wrong where a GUI sees it, which the module keeps: one sentence each */
   knownIssues?: string[];
 }
@@ -159,6 +163,7 @@ interface SidecarMeta {
   features: CpwFeature[];
   probe?: ProbeHint;
   goForms?: GoForms;
+  fenFields?: FenFields;
   knownIssues?: string[];
 }
 
@@ -190,6 +195,7 @@ const SIDECAR_KEYS = new Set([
   "features",
   "probe",
   "goForms",
+  "fenFields",
   "knownIssues",
 ]);
 const LEAK_PATTERNS = [/<artifacts>/i, /\/mnt\//, /\/home\//, /\/work\//, /downloads\//];
@@ -459,6 +465,9 @@ function parseSidecar(path: string): SidecarMeta {
       }
     }
   }
+  if (raw.fenFields !== undefined && raw.fenFields !== 4 && raw.fenFields !== 5) {
+    throw new Error(`${path}: fenFields must be 4 or 5`);
+  }
   if (raw.knownIssues !== undefined) {
     if (!Array.isArray(raw.knownIssues) || raw.knownIssues.length === 0 || !raw.knownIssues.every(isNonEmptyStr)) {
       throw new Error(`${path}: knownIssues must be a list of sentences`);
@@ -634,6 +643,7 @@ export function buildAdaptedMeta(
     features: sidecar.features,
     ...(sidecar.probe ? { probe: sidecar.probe } : {}),
     ...(sidecar.goForms ? { goForms: sidecar.goForms } : {}),
+    ...(sidecar.fenFields ? { fenFields: sidecar.fenFields } : {}),
     ...(sidecar.knownIssues ? { knownIssues: sidecar.knownIssues } : {}),
   };
 

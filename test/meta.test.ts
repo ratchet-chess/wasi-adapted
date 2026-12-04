@@ -206,6 +206,20 @@ describe("buildAdaptedMeta's goForms", () => {
   });
 });
 
+describe("buildAdaptedMeta's fenFields", () => {
+  it("emits 4 or 5, and rejects any other", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ fenFields: 4 })));
+      assert.equal(buildAdaptedMeta(dir, dir).meta.fenFields, 4);
+      for (const bad of [6, 0, "4", null]) {
+        writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta({ fenFields: bad })));
+        assert.throws(() => buildAdaptedMeta(dir, dir), /fenFields/);
+      }
+    });
+  });
+});
+
 describe("buildAdaptedMeta's knownIssues", () => {
   it("emits a list of sentences, and rejects any other", () => {
     withTempFolder((dir) => {
