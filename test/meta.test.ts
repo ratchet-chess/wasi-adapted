@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { archiveSource, buildAdaptedMeta, buildMetaBundle, parsePin, type PinFields } from "../tools/meta.ts";
+import { archiveSource, buildAdaptedMeta, buildMetaBundle, MODULE_SPEED_FILE, parsePin, type PinFields } from "../tools/meta.ts";
 
 function withTempFolder(fn: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), "wasi-adapted-meta-"));
@@ -292,6 +292,40 @@ describe("buildAdaptedMeta", () => {
       assert.match(bundle.engines["alpha-1.0"]?.sources[1]?.url ?? "", /\/tree\/alpha-1\.0-r2\/adapted\/alpha-1\.0$/);
       assert.equal(bundle.engines["beta-2.0"]?.historical, undefined);
       assert.equal(bundle.engines["beta-2.0"]?.eval, "nnue");
+    });
+  });
+});
+
+describe("moduleSpeed", () => {
+  const speed = {
+    percentOfNative: 64,
+    nativeMs: 6400,
+    moduleMs: 10000,
+    timed: "the searches of 24 positions, from go to bestmove",
+    baseline: "the comparison build; build.sh sets -march=x86-64",
+    runtime: "Bun 1.4.4",
+    cpu: "Example CPU",
+    date: "2026-12-05",
+  };
+
+  it("is absent without the file and copied from it when present", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta()));
+      assert.equal(buildAdaptedMeta(dir, dir).meta.moduleSpeed, undefined);
+      writeFileSync(join(dir, MODULE_SPEED_FILE), JSON.stringify(speed));
+      assert.deepEqual(buildAdaptedMeta(dir, dir).meta.moduleSpeed, speed);
+    });
+  });
+
+  it("rejects a file of another shape", () => {
+    withTempFolder((dir) => {
+      writeFileSync(join(dir, "pin"), VALID_PIN);
+      writeFileSync(join(dir, "meta.json"), JSON.stringify(validMeta()));
+      for (const bad of [{ ...speed, percentOfNative: 64.5 }, { ...speed, extra: 1 }, { ...speed, date: "today" }]) {
+        writeFileSync(join(dir, MODULE_SPEED_FILE), JSON.stringify(bad));
+        assert.throws(() => buildAdaptedMeta(dir, dir));
+      }
     });
   });
 });

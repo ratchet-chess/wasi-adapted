@@ -38,7 +38,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adaptationUrl, buildAdaptedMeta, parsePin } from "./meta.ts";
+import { adaptationUrl, buildAdaptedMeta, MODULE_SPEED_FILE, parsePin } from "./meta.ts";
 
 /** Reports whether `license` is a copyleft license that requires Corresponding Source. */
 export function isCopyleft(license: string): boolean {
@@ -466,7 +466,11 @@ export function packageEngine(opts: PackageOptions): PackageResult {
           return name !== ".git" && name !== "target" && !name.endsWith(".wasm") && !isPrebuilt(p);
         },
       });
-      cpSync(absFolder, join(stageDir, "adapted", id), { recursive: true });
+      // module-speed.json is a measurement, not source, and a re-measure must not change the archive
+      cpSync(absFolder, join(stageDir, "adapted", id), {
+        recursive: true,
+        filter: (p) => basename(p) !== MODULE_SPEED_FILE,
+      });
       cpSync(join(root, "helper"), join(stageDir, "helper"), { recursive: true });
       for (const tool of REQUIRED_TOOLS) {
         cpSync(join(root, "tools", tool), join(stageDir, "tools", tool));

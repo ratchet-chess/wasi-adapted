@@ -4,8 +4,8 @@
  * An engine's move and node count over a position file, each position in a fresh process, for comparing an adapted
  * engine with its native build where the native bench does not repeat (helper/README.md § Checking an adapted engine).
  *
- *   bun tools/positions.ts [--option "Name=Value"]... <positions.txt> "<go arguments>" <engine command...>
- *   bun tools/positions.ts --xboard <sd|depth> [--nodes <regex>] <positions.txt> "depth <n>" <engine command...>
+ *   bun tools/positions.ts [--times <file>] [--option "Name=Value"]... <positions.txt> "<go arguments>" <engine command...>
+ *   bun tools/positions.ts [--times <file>] --xboard <sd|depth> [--nodes <regex>] <positions.txt> "depth <n>" <engine command...>
  *
  * Each line of the file is what follows `position`, such as `fen <FEN>` or `startpos moves e2e4`. For each one it
  * sends `uci`, waits for `uciok`, sends any `--option` flags as `setoption name <Name> value <Value>` followed by
@@ -20,11 +20,16 @@
  * is the last thinking line's, or with --nodes the first group of the regex's last match in the output. The engine
  * runs in an empty folder of its own, since an XBoard engine may read and write files there. A protocol 1 engine
  * has no setboard, so its file holds `startpos` lines only.
+ *
+ * --times writes each search's time in milliseconds to a file, one line per position, and leaves the printed rows
+ * as they are. A UCI search is timed from `go` to `bestmove`. An XBoard engine gets its setup and its search in one
+ * write, so its time runs from that write to its exit after its move, less a second run's time from the write of
+ * the setup lines alone to its exit.
  */
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { xboardLines, xboardMove } from "./xboard.ts";
+import { xboardLines, xboardMove, xboardSetupLines } from "./xboard.ts";
 
 /** one UCI setoption pair parsed from `--option "Name=Value"` */
 export type UciOption = { name: string; value: string };
@@ -37,6 +42,8 @@ export type ParsedArgs = {
   xboardUsermove: boolean;
   nodesPattern?: RegExp;
   options: UciOption[];
+  /** where --times writes each search's time */
+  times?: string;
   file: string;
   go: string;
   command: string[];
@@ -60,6 +67,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs | undefined {
   let xboardUsermove = false;
   let nodesPattern: RegExp | undefined;
   const options: UciOption[] = [];
+  let times: string | undefined;
   let bad = false;
   while (args[0]?.startsWith("--")) {
     const flag = args.shift();
@@ -80,6 +88,8 @@ export function parseArgs(argv: readonly string[]): ParsedArgs | undefined {
       xboard = value;
     } else if (flag === "--nodes" && value) {
       nodesPattern = new RegExp(value, "g");
+    } else if (flag === "--times" && value) {
+      times = value;
     } else if (flag === "--option") {
       const opt = parseOption(value);
       if (opt) options.push(opt);
@@ -101,7 +111,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs | undefined {
   ) {
     return undefined;
   }
-  return { xboard, xboardEdit, xboardSan, xboardUsermove, nodesPattern, options, file, go, command };
+  return { xboard, xboardEdit, xboardSan, xboardUsermove, nodesPattern, options, times, file, go, command };
 }
 
 /** the longest one search may take before the run fails */
@@ -109,7 +119,10 @@ const LIMIT_MS = 300_000;
 /** the parent of the XBoard engines' empty folders, in this repo's tmp/ */
 const SCRATCH = join(dirname(import.meta.dirname), "tmp", "positions-xboard");
 
-/** runs one search in a fresh engine process and returns its reported node count and move */
+/**
+ * runs one search in a fresh engine process and returns its reported node count and move, and its time in
+ * milliseconds: from `go` to `bestmove` for a UCI engine, from the first write to the exit for an XBoard engine
+ */
 export function searchPosition(
   position: string,
   go: string,
@@ -123,7 +136,7 @@ export function searchPosition(
     options?: readonly UciOption[];
     limitMs?: number;
   } = {},
-): Promise<{ nodes: number; move: string }> {
+): Promise<{ nodes: number; move: string; ms: number }> {
   const xboard = opts.xboard ?? "";
   const nodesPattern = opts.nodesPattern;
   const options = opts.options ?? [];
@@ -150,6 +163,7 @@ export function searchPosition(
         })
       : undefined;
     let text = "", output = "", nodes = 0, move = "";
+    let began = performance.now(), ms = 0;
     let stage: "uci" | "init" | "position" | "search" = "uci";
 
     const handleLine = (raw: string) => {
@@ -184,6 +198,7 @@ export function searchPosition(
       if (stage === "position") {
         if (line === "readyok") {
           stage = "search";
+          began = performance.now();
           engine.stdin.write(`go ${go}\n`);
         }
         return;
@@ -191,6 +206,7 @@ export function searchPosition(
       const count = /^info .*\bnodes\s+(\d+)/.exec(line);
       if (count) nodes = Number(count[1]);
       if (!move && (line === "bestmove" || line.startsWith("bestmove "))) {
+        ms = performance.now() - began;
         move = line.split(/\s+/)[1] ?? "";
         engine.stdin.end("quit\n");
       }
@@ -209,6 +225,8 @@ export function searchPosition(
     });
     engine.on("close", (code, signal) => {
       clearTimeout(timer);
+      // an XBoard run is timed to its exit after quit, as xboardSetupMs times the setup run, so the two cancel
+      if (sent) ms = performance.now() - began;
       if (cwd) rmSync(cwd, { recursive: true, force: true });
       text += decoder.decode();
       if (text !== "") handleLine(text);
@@ -217,14 +235,52 @@ export function searchPosition(
       else if (!sent && (stage === "init" || stage === "position")) reject(new Error(`the engine ended before readyok: ${position}`));
       else if (!move) reject(new Error(`the engine ended with no bestmove: ${position}`));
       else if (!nodes) reject(new Error(`the engine printed no node count: ${position}`));
-      else resolve({ nodes, move });
+      else resolve({ nodes, move, ms });
     });
     engine.stdin.on("error", () => {});
     // An XBoard engine gets its lines at once, and nothing more until its move: one that polls its input takes a
     // waiting line, or the end of input, as an interruption.
-    if (sent) engine.stdin.write(sent.lines.map((l) => l + "\n").join(""));
+    if (sent) {
+      began = performance.now();
+      engine.stdin.write(sent.lines.map((l) => l + "\n").join(""));
+    }
     // A UCI engine may initialize options and tables during the uci/isready handshake before accepting a position.
     else engine.stdin.write("uci\n");
+  });
+}
+
+/**
+ * the milliseconds an XBoard engine takes from the write of the setup lines of `position` alone, and quit, to its exit,
+ * which a timed XBoard search less this leaves as the search's own time
+ */
+export function xboardSetupMs(
+  position: string,
+  command: readonly string[],
+  opts: { xboardEdit?: boolean; xboardSan?: boolean; xboardUsermove?: boolean; limitMs?: number } = {},
+): Promise<number> {
+  const limitMs = opts.limitMs ?? LIMIT_MS;
+  const lines = xboardSetupLines(position, { edit: opts.xboardEdit, san: opts.xboardSan, usermove: opts.xboardUsermove });
+  mkdirSync(SCRATCH, { recursive: true });
+  const cwd = mkdtempSync(join(SCRATCH, "run-"));
+  return new Promise((resolve, reject) => {
+    const engine = spawn(command[0]!, command.slice(1), { stdio: ["pipe", "ignore", "ignore"], cwd });
+    // timed from the write of the lines to the exit, as searchPosition times an XBoard search
+    const began = performance.now();
+    const timer = setTimeout(() => {
+      engine.kill("SIGKILL");
+      reject(new Error(`no exit in ${limitMs} ms after the setup lines: ${position}`));
+    }, limitMs);
+    engine.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    engine.on("close", () => {
+      clearTimeout(timer);
+      rmSync(cwd, { recursive: true, force: true });
+      resolve(performance.now() - began);
+    });
+    engine.stdin.on("error", () => {});
+    engine.stdin.end([...lines, "quit"].map((l) => l + "\n").join(""));
   });
 }
 
@@ -236,8 +292,9 @@ if (import.meta.main) {
     process.exit(2);
   }
   let total = 0;
+  const times: number[] = [];
   for (const position of readFileSync(parsed.file, "utf8").split("\n").map((l) => l.trim()).filter(Boolean)) {
-    const { nodes, move } = await searchPosition(position, parsed.go, parsed.command, {
+    const { nodes, move, ms } = await searchPosition(position, parsed.go, parsed.command, {
       xboard: parsed.xboard,
       xboardEdit: parsed.xboardEdit,
       xboardSan: parsed.xboardSan,
@@ -247,6 +304,17 @@ if (import.meta.main) {
     });
     total += nodes;
     console.log(`${nodes} ${move}`);
+    if (parsed.times) {
+      const setup = parsed.xboard
+        ? await xboardSetupMs(position, parsed.command, {
+            xboardEdit: parsed.xboardEdit,
+            xboardSan: parsed.xboardSan,
+            xboardUsermove: parsed.xboardUsermove,
+          })
+        : 0;
+      times.push(Math.max(0, Math.round(ms - setup)));
+    }
   }
   console.log(`total ${total}`);
+  if (parsed.times) writeFileSync(parsed.times, times.map((t) => `${t}\n`).join(""));
 }

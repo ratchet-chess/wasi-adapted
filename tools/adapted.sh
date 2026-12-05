@@ -3,6 +3,8 @@
 #
 #   tools/adapted.sh fetch <folder>   gets the engine's source at its pin; the one step that needs network
 #   tools/adapted.sh check <folder>   builds the native engine and the module, compares them, and runs the checker
+#   tools/adapted.sh speed <folder>   runs check with its comparison timed, and when every check passes writes the
+#                                     folder's module-speed.json (tools/speed.ts). Run it on a quiet machine
 #
 # The pin file is shell text. It sets:
 #   url, commit      the engine's public git repo and the commit to build; or
@@ -63,6 +65,9 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 cmd=${1:-}
+# speed is check with its comparison timed
+speed=
+[ "$cmd" != speed ] || { speed=1; cmd=check; }
 [ -n "${WASI_SDK:-}" ] || eval "$("$here/tools/toolchains.sh" env)"
 export WASI_SDK
 # Every path inside the checkout is mapped to /uci-over-wasi in what the compilers record, so a module is the same
@@ -105,6 +110,7 @@ check_native_bench() {
     const args = rawArgs.trim().split(/\s+/).filter(Boolean);
     const LIMIT_MS = 30 * 60 * 1000;
 
+    const ms: number[] = [];
     async function runOnce(open: boolean): Promise<void> {
       const mode = open ? "open" : "at its end";
       const outFile = join(outDir, open ? "native-bench-open.txt" : "native-bench-eof.txt");
@@ -113,6 +119,7 @@ check_native_bench() {
         signal: NodeJS.Signals | null;
         output: string;
       }>((resolve, reject) => {
+        const began = performance.now();
         const child = spawn(bin, args, { cwd: outDir, stdio: ["pipe", "pipe", "pipe"] });
         let output = "";
         const decOut = new TextDecoder();
@@ -127,6 +134,7 @@ check_native_bench() {
         child.on("error", (err) => { clearTimeout(timer); reject(err); });
         child.on("close", (code, signal) => {
           clearTimeout(timer);
+          ms.push(Math.round(performance.now() - began));
           output += decOut.decode() + decErr.decode();
           resolve({ code, signal, output });
         });
@@ -148,11 +156,20 @@ check_native_bench() {
 
     await runOnce(false);
     await runOnce(true);
+    writeFileSync(join(outDir, "native-bench-ms.txt"), ms.map((t) => `${t}\n`).join(""));
   ' "$here/host/wasi/check.ts" "$work/out" "$work/out/native" "$1" "$bench_args"
 }
 
+# runs tools/wasi-check.ts; in speed mode its output also goes to checker.txt, where tools/speed.ts reads the bench's
+checker() {
+  if [ -z "$speed" ]; then bun "$here/tools/wasi-check.ts" "$@"; return; fi
+  if bun "$here/tools/wasi-check.ts" "$@" > "$work/out/checker.part"; then status=0; else status=$?; fi
+  tee -a "$work/out/checker.txt" < "$work/out/checker.part"
+  return "$status"
+}
+
 folder=${2:-}
-[ -f "$folder/pin" ] || { sed -n '2,5p' "$0" >&2; exit 2; }
+[ -f "$folder/pin" ] || { sed -n '2,7p' "$0" >&2; exit 2; }
 folder=$(cd "$folder" && pwd)
 work=$here/tmp/adapted/$(basename "$folder")
 dir=. bench_args=bench bench_nodes='' compare='' nodes='' go='' options='' module='' gate='' commit='' sha256='' native='' xboard_depth=sd xboard_nodes='' xboard_edit='' xboard_san='' xboard_usermove='' drop='' shar='' mbox=''
@@ -285,10 +302,10 @@ case "$cmd" in
         check_native_bench "$nodes"
         echo "pass  native bench$with: $nodes nodes"
         if [ -n "$gate" ]; then
-          bun "$here/tools/wasi-check.ts" "$compared" --only bench --bench "$nodes" --bench-args "$bench_args"
-          exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+          checker "$compared" --only bench --bench "$nodes" --bench-args "$bench_args"
+          checker "$work/out/$module"
         else
-          exec bun "$here/tools/wasi-check.ts" "$work/out/$module" --bench "$nodes" --bench-args "$bench_args"
+          checker "$work/out/$module" --bench "$nodes" --bench-args "$bench_args"
         fi
         ;;
       positions)
@@ -298,9 +315,9 @@ case "$cmd" in
           [ "$xboard_edit" != 1 ] || set -- "$@" --xboard-edit
           [ "$xboard_san" != 1 ] || set -- "$@" --xboard-san
           [ "$xboard_usermove" != 1 ] || set -- "$@" --xboard-usermove
-          (cd "$work/out" && bun "$here/tools/positions.ts" "$@" \
+          (cd "$work/out" && bun "$here/tools/positions.ts" ${speed:+--times} ${speed:+"$work/out/native-times.txt"} "$@" \
             "$folder/positions.txt" "$go" "$work/out/native") > "$work/out/native-positions.txt"
-          (cd "$work/out" && bun "$here/tools/positions.ts" \
+          (cd "$work/out" && bun "$here/tools/positions.ts" ${speed:+--times} ${speed:+"$work/out/module-times.txt"} \
             "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared") > "$work/out/module-positions.txt"
         else
           set --
@@ -318,9 +335,9 @@ case "$cmd" in
             set +f
             IFS=$old_ifs
           fi
-          (cd "$work/out" && bun "$here/tools/positions.ts" "$@" \
+          (cd "$work/out" && bun "$here/tools/positions.ts" ${speed:+--times} ${speed:+"$work/out/native-times.txt"} "$@" \
             "$folder/positions.txt" "$go" "$work/out/native") > "$work/out/native-positions.txt"
-          (cd "$work/out" && bun "$here/tools/positions.ts" "$@" \
+          (cd "$work/out" && bun "$here/tools/positions.ts" ${speed:+--times} ${speed:+"$work/out/module-times.txt"} "$@" \
             "$folder/positions.txt" "$go" bun "$here/host/wasi/main.ts" "$compared") > "$work/out/module-positions.txt"
         fi
         [ "$(sha256sum < "$work/out/native-positions.txt")" = "$(sha256sum < "$work/out/module-positions.txt")" ] \
@@ -330,16 +347,17 @@ case "$cmd" in
           check_native_bench "$bench_nodes"
           echo "pass  native bench$with: $bench_nodes nodes"
           if [ -n "$gate" ]; then
-            bun "$here/tools/wasi-check.ts" "$compared" --only bench --bench "$bench_nodes" --bench-args "$bench_args"
-            exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+            checker "$compared" --only bench --bench "$bench_nodes" --bench-args "$bench_args"
+            checker "$work/out/$module"
           else
-            exec bun "$here/tools/wasi-check.ts" "$work/out/$module" --bench "$bench_nodes" --bench-args "$bench_args"
+            checker "$work/out/$module" --bench "$bench_nodes" --bench-args "$bench_args"
           fi
         else
-          exec bun "$here/tools/wasi-check.ts" "$work/out/$module"
+          checker "$work/out/$module"
         fi
         ;;
     esac
+    [ -z "$speed" ] || bun "$here/tools/speed.ts" "$folder" "$work/out"
     ;;
-  *) sed -n '2,5p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,7p' "$0" >&2; exit 2 ;;
 esac

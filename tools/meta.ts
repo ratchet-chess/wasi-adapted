@@ -3,7 +3,8 @@
 /**
  * Builds and validates `<id>.meta.json` for an adapted engine folder by combining
  * `adapted/<folder>/pin` (upstream URL, commit, license, comparison) with the curated
- * sidecar `adapted/<folder>/meta.json` (authors, date, blurb, and 8-15 CPW features).
+ * sidecar `adapted/<folder>/meta.json` (authors, date, blurb, and 8-15 CPW features), and with the generated
+ * `adapted/<folder>/module-speed.json` where tools/speed.ts has written one.
  *
  *   bun tools/meta.ts adapted/stockfish-10 [--out dist/stockfish-10.meta.json]
  *   bun tools/meta.ts adapted/stockfish-10 --check
@@ -39,6 +40,30 @@ export interface FidelitySummary {
   games?: string;
   notes?: string;
 }
+
+/**
+ * the module's speed against its native build, as tools/speed.ts measured it over the check's own comparison; the
+ * cause of a low figure stays in fidelityNotes
+ */
+export interface ModuleSpeed {
+  /** the module's speed as a percentage of the native build's, rounded: at 64 the module takes about 1.56 times as long */
+  percentOfNative: number;
+  nativeMs: number;
+  moduleMs: number;
+  /** what was timed: the positions' searches, or the bench less a startup */
+  timed: string;
+  /** the native build the figure is against, with its architecture */
+  baseline: string;
+  /** the folder's gate, when the timed pair was built with it rather than the shipped module */
+  gate?: string;
+  runtime: string;
+  cpu: string;
+  /** the day of the measurement, YYYY-MM-DD */
+  date: string;
+}
+
+/** the file in an adapted folder that holds its ModuleSpeed */
+export const MODULE_SPEED_FILE = "module-speed.json";
 
 export interface CpwFeature {
   key: string;
@@ -111,6 +136,7 @@ export interface EngineMeta {
   hardware?: HardwareEntry[];
   results?: HistoricalResult[];
   fidelity?: FidelitySummary;
+  moduleSpeed?: ModuleSpeed;
   features: CpwFeature[];
   probe?: ProbeHint;
   goForms?: GoForms;
@@ -352,6 +378,24 @@ function creditsOf(sources: ExternalSource[], extra: CreditEntry[] = []): Credit
   return out;
 }
 
+/** a folder's module-speed.json, checked for ModuleSpeed's shape; throws for any other */
+export function parseModuleSpeed(path: string): ModuleSpeed {
+  const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (!isRecord(raw)) throw new Error(`${path}: root must be an object`);
+  for (const key of ["percentOfNative", "nativeMs", "moduleMs"]) {
+    const v = raw[key];
+    if (typeof v !== "number" || !Number.isInteger(v) || v <= 0) throw new Error(`${path}: ${key} must be a positive integer`);
+  }
+  for (const key of ["timed", "baseline", "runtime", "cpu", "date"]) {
+    if (!isNonEmptyStr(raw[key])) throw new Error(`${path}: ${key} must be a non-empty string`);
+  }
+  assertOptStr(raw, "gate", path);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.date as string)) throw new Error(`${path}: date must be YYYY-MM-DD`);
+  const known = new Set(["percentOfNative", "nativeMs", "moduleMs", "timed", "baseline", "gate", "runtime", "cpu", "date"]);
+  for (const key of Object.keys(raw)) if (!known.has(key)) throw new Error(`${path}: unknown key ${key}`);
+  return raw as unknown as ModuleSpeed;
+}
+
 function assertOptStr(obj: Record<string, unknown>, key: string, path: string): void {
   if (obj[key] !== undefined && !isNonEmptyStr(obj[key])) {
     throw new Error(`${path}: ${key} must be a non-empty string`);
@@ -573,6 +617,8 @@ export function buildAdaptedMeta(
 
   const pin = parsePin(pinPath);
   const sidecar = parseSidecar(sidecarPath);
+  const speedPath = join(abs, MODULE_SPEED_FILE);
+  const moduleSpeed = existsSync(speedPath) ? parseModuleSpeed(speedPath) : undefined;
 
   const tagSuffix = sidecar.upstreamTag ? ` (${sidecar.upstreamTag})` : "";
   const label = `${repoShortName(pin.url)}${tagSuffix}`;
@@ -640,6 +686,7 @@ export function buildAdaptedMeta(
     ...(sidecar.hardware?.length ? { hardware: sidecar.hardware } : {}),
     ...(sidecar.results?.length ? { results: sidecar.results } : {}),
     fidelity,
+    ...(moduleSpeed ? { moduleSpeed } : {}),
     features: sidecar.features,
     ...(sidecar.probe ? { probe: sidecar.probe } : {}),
     ...(sidecar.goForms ? { goForms: sidecar.goForms } : {}),

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 the uci-over-wasi contributors. The license's text is in LICENSE.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { boardFromFen, boardStartpos, uciToSan, xboardLines, xboardMove } from "../tools/xboard.ts";
+import { boardFromFen, boardStartpos, uciToSan, xboardLines, xboardMove, xboardSetupLines } from "../tools/xboard.ts";
 
 describe("xboardMove", () => {
   it("reads coordinates and long algebraic moves", () => {
@@ -72,5 +72,20 @@ describe("xboardLines", () => {
     assert.equal(lines[editIdx + 6], "usermove Kg8");
     assert.equal(white, true);
     assert.equal(xboardMove("Ka2", board), "a1a2");
+  });
+});
+
+describe("xboardSetupLines", () => {
+  it("is xboardLines up to the clock, for each line form", () => {
+    for (const [position, opts] of [
+      ["startpos moves e2e4 e7e5", {}],
+      ["fen 7k/8/6K1/8/8/8/8/R7 b - - 0 1 moves h8g8", {}],
+      ["fen 7k/8/8/8/8/8/8/K7 b - - 0 1 moves h8g8", { edit: true, san: true, usermove: true }],
+    ] as const) {
+      const setup = xboardSetupLines(position, opts);
+      const { lines } = xboardLines(position, "sd", "4", opts);
+      assert.deepEqual(lines.slice(0, setup.length), setup);
+      assert.equal(lines[setup.length], "level 0 1440 0");
+    }
   });
 });

@@ -49,6 +49,12 @@ describe("parseArgs", () => {
     assert.deepEqual(parsed.command, ["./engine", "--uci"]);
   });
 
+  it("takes --times beside the UCI and XBoard forms", () => {
+    assert.equal(parseArgs(["--times", "t.txt", "pos.txt", "depth 4", "./e"])?.times, "t.txt");
+    assert.equal(parseArgs(["--times", "t.txt", "--xboard", "sd", "pos.txt", "depth 4", "./e"])?.times, "t.txt");
+    assert.equal(parseArgs(["pos.txt", "depth 4", "./e"])?.times, undefined);
+  });
+
   it("rejects --option with --xboard and malformed options", () => {
     assert.equal(parseArgs(["--xboard", "sd", "--option", "Hash=16", "pos.txt", "depth 4", "./e"]), undefined);
     assert.equal(parseArgs(["--option", "BadOption", "pos.txt", "depth 4", "./e"]), undefined);
@@ -101,7 +107,8 @@ rl.on("line", (raw) => {
           { name: "OwnBook", value: "false" },
         ],
       });
-      assert.deepEqual(result, { nodes: 4321, move: "e7e5" });
+      assert.deepEqual({ nodes: result.nodes, move: result.move }, { nodes: 4321, move: "e7e5" });
+      assert.ok(result.ms >= 0);
       assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
         "uci",
         "setoption name Hash value 32",
@@ -132,6 +139,20 @@ rl.on("line", (raw) => {
       );
       assert.equal(cli.status, 0, cli.stderr);
       assert.equal(cli.stdout.trim(), "4321 e7e5\n9999 e7e5\ntotal 14320");
+
+      // --times writes one time per position to its file and leaves the printed rows unchanged.
+      const timesFile = join(dir, "times.txt");
+      const timed = spawnSync(
+        process.execPath,
+        [join(root, "tools/positions.ts"), "--times", timesFile, posFile, "depth 4", process.execPath, mockEngine,
+          join(dir, "timed-log.txt")],
+        { encoding: "utf8" },
+      );
+      assert.equal(timed.status, 0, timed.stderr);
+      assert.equal(timed.stdout, cli.stdout);
+      const times = readFileSync(timesFile, "utf8").trim().split("\n");
+      assert.equal(times.length, 2);
+      for (const t of times) assert.match(t, /^\d+$/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
